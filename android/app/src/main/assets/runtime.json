@@ -1,0 +1,34 @@
+{
+  "components": [
+    {
+      "id": "jre8",
+      "kind": "jre",
+      "java_major": 8,
+      "arch": "arm64",
+      "format": "tar.xz",
+      "size": 15236788,
+      "sha1": "4b2441ba6ff3479707b20b6dc04878a967045f9b",
+      "url": "https://github.com/ReVerfyx/wave-launcher/releases/download/runtime-v1/wave-jre8-arm64.tar.xz"
+    },
+    {
+      "id": "jre21",
+      "kind": "jre",
+      "java_major": 21,
+      "arch": "arm64",
+      "format": "tar.xz",
+      "size": 33387388,
+      "sha1": "b15df8142c9e115391fec45d85b45cad328014ee",
+      "url": "https://github.com/ReVerfyx/wave-launcher/releases/download/runtime-v1/wave-jre21-arm64.tar.xz"
+    },
+    {
+      "id": "native-arm64",
+      "kind": "libs",
+      "arch": "arm64",
+      "format": "tar.xz",
+      "size": 9394776,
+      "sha1": "1e2f0aaebeede699197e1d18153f8143c3f59e86",
+      "replaces": ["org.lwjgl:lwjgl-glfw"],
+      "url": "https://github.com/ReVerfyx/wave-launcher/releases/download/runtime-v1/wave-libs-arm64.tar.xz"
+    }
+  ]
+}

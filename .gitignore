@@ -1,0 +1,21 @@
+# Rust
+rust/target/
+**/*.rs.bk
+
+# Gradle / Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/captures/
+*.iml
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Misc
+.DS_Store
+*.log
+.gradle/
