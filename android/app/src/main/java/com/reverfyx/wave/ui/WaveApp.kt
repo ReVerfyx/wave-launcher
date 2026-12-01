@@ -206,7 +206,7 @@ fun HomeScreen(state: UiState, vm: WaveViewModel) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Wave", color = WaveText, fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = (-1).sp)
-                Text("Minecraft Bedrock style", color = WaveMuted, fontSize = 12.sp)
+                Text("Minecraft", color = WaveMuted, fontSize = 12.sp)
             }
             AccountChip(name = state.account?.name ?: "Гость", onClick = { vm.openTab(4) })
         }
@@ -219,7 +219,7 @@ fun HomeScreen(state: UiState, vm: WaveViewModel) {
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(Modifier.padding(20.dp)) {
-                Text("ВЫБРАННАЯ ВЕРСИЯ", color = WaveMuted, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                Text("ВЕРСИЯ", color = WaveMuted, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -247,15 +247,7 @@ fun HomeScreen(state: UiState, vm: WaveViewModel) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TypeBadge(if (fabric) "fabric" else selected?.type ?: "release", if (fabric) WaveViolet else WavePrimary)
                     Spacer(Modifier.width(8.dp))
-                    Text(
-                        if (installed) {
-                            "Установлена" + if (selected != null) " · Java ${selected.javaMajor}" else ""
-                        } else {
-                            "Не установлена"
-                        },
-                        color = WaveMuted,
-                        fontSize = 12.sp,
-                    )
+                    Text(if (installed) "установлена" else "не установлена", color = WaveMuted, fontSize = 12.sp)
                 }
                 Spacer(Modifier.height(6.dp))
                 if (state.accounts.isEmpty()) {
@@ -311,19 +303,7 @@ fun HomeScreen(state: UiState, vm: WaveViewModel) {
             }
         }
 
-        Spacer(Modifier.height(18.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatCard("Память", "${state.settings.ramMb} МБ", Modifier.weight(1f))
-            StatCard("Рендер", state.settings.renderer.uppercase(), Modifier.weight(1f))
-            StatCard("Java", "${selected?.javaMajor ?: 21}", Modifier.weight(1f))
-        }
         Spacer(Modifier.weight(1f))
-        Text(
-            "Wave ${com.reverfyx.wave.BuildConfig.VERSION_NAME} · зеркало для РФ внутри",
-            color = WaveMuted.copy(alpha = 0.7f),
-            fontSize = 11.sp,
-            modifier = Modifier.padding(bottom = 10.dp),
-        )
     }
 
     if (picker) {

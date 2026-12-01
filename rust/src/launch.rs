@@ -127,10 +127,17 @@ pub fn launch(
         bail!("client jar for {} is missing, reinstall the version", id);
     }
 
-    let java_major = settings.java_major_override.unwrap_or_else(|| details.java_major());
+    let required = details.java_major();
+    let java_major = settings
+        .java_major_override
+        .filter(|m| *m >= required)
+        .unwrap_or(required);
     let mut ignore = |_: &str, _: u64, _: u64| {};
     let rt = runtime::ensure(paths, &crate::http::Client::new(), manifest, java_major, &settings.renderer, &mut ignore)?;
 
+    if let Some(home) = rt.java_bin.parent().and_then(|p| p.parent()) {
+        chmod_tree(home);
+    }
     let natives = paths.natives(id);
     util::ensure_dir(&natives)?;
     for lib in &rt.libs {
@@ -246,6 +253,7 @@ pub fn launch(
     let err_file = log_file.try_clone()?;
     let _ = util::write_text(&paths.logs().join(".last_log"), &log_path.display().to_string());
 
+    make_exec(&rt.java_bin);
     let mut command = Command::new(&rt.java_bin);
     command
         .args(&jvm)
@@ -271,13 +279,66 @@ pub fn launch(
 
     let exit_file = paths.logs().join(".last_exit");
     let _ = std::fs::remove_file(&exit_file);
-    let mut child = command
-        .spawn()
-        .with_context(|| format!("cannot start {}", rt.java_bin.display()))?;
+    let spawn = command.spawn();
+    let mut child = match spawn {
+        Ok(child) => child,
+        Err(err) if err.kind() == std::io::ErrorKind::PermissionDenied => {
+            if let Some(home) = rt.java_bin.parent().and_then(|p| p.parent()) {
+                chmod_tree(home);
+            }
+            make_exec(&rt.java_bin);
+            command
+                .spawn()
+                .with_context(|| format!("cannot start {}: {}", rt.java_bin.display(), describe_exec(&rt.java_bin)))?
+        }
+        Err(err) => return Err(err).with_context(|| format!("cannot start {}", rt.java_bin.display())),
+    };
     let pid = child.id();
     std::thread::spawn(move || {
         let code = child.wait().map(|s| s.code().unwrap_or(-1)).unwrap_or(-1);
         let _ = std::fs::write(&exit_file, code.to_string());
     });
     Ok(LaunchResult { pid, log: log_path.display().to_string() })
+}
+
+
+fn make_exec(path: &std::path::Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755));
+    }
+}
+
+fn chmod_tree(dir: &std::path::Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let Ok(entries) = std::fs::read_dir(dir) else { return };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755));
+                chmod_tree(&path);
+            } else {
+                let exec = path
+                    .components()
+                    .any(|c| c.as_os_str() == "bin")
+                    || path.extension().map(|e| e == "so").unwrap_or(false);
+                let mode = if exec { 0o755 } else { 0o644 };
+                let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode));
+            }
+        }
+    }
+}
+
+fn describe_exec(path: &std::path::Path) -> String {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if let Ok(meta) = std::fs::metadata(path) {
+            return format!("mode {:o}, len {}", meta.permissions().mode(), meta.len());
+        }
+    }
+    "file missing".to_string()
 }
