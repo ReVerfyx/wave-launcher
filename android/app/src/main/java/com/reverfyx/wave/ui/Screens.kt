@@ -125,7 +125,7 @@ fun VersionsScreen(state: UiState, vm: WaveViewModel) {
                 Text(if (state.manifestLoaded) "Ничего не найдено" else "Загружаю манифест…", color = WaveMuted)
             }
         } else {
-            LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(list, key = { it.id }) { version ->
                     VersionRow(
                         version = version,
@@ -375,7 +375,7 @@ fun ConsoleScreen(state: UiState, onBack: () -> Unit, onRefresh: () -> Unit) {
             shape = RoundedCornerShape(16.dp),
             color = Color(0xFF070B13),
             border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)),
-            modifier = Modifier.fillMaxSize().padding(bottom = 12.dp),
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(bottom = 12.dp),
         ) {
             if (state.logText.isBlank()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

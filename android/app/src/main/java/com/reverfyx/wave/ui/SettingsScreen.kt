@@ -29,6 +29,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -266,7 +267,7 @@ fun SettingsScreen(state: UiState, vm: WaveViewModel, onOpenConsole: () -> Unit)
 }
 
 @Composable
-private fun fieldColors() = OutlinedTextFieldDefaults.colors(
+private fun fieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors(
     focusedBorderColor = WavePrimary,
     unfocusedBorderColor = Color.White.copy(alpha = 0.1f),
     focusedTextColor = WaveText,
