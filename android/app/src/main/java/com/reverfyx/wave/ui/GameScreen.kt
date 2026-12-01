@@ -263,9 +263,9 @@ private fun GameButton(
                 detectTapGestures(
                     onPress = {
                         pressed = true
-                        onHold.down()
+                        onHold.press()
                         tryAwaitRelease()
-                        onHold.up()
+                        onHold.release()
                         pressed = false
                     },
                 )
@@ -337,10 +337,10 @@ private fun holdMouse(button: Int) = HoldHandler(
     up = { CallbackBridge.sendMouseKeycode(button, 0, false) },
 )
 
-class HoldHandler(private val downAction: () -> Unit, private val upAction: () -> Unit) {
+class HoldHandler(private val down: () -> Unit, private val up: () -> Unit) {
     constructor(block: (Boolean) -> Unit) : this({ block(true) }, { block(false) })
-    fun down() = downAction()
-    fun up() = upAction()
+    fun press() = down()
+    fun release() = up()
 }
 
 private fun startLogcat(logPath: String) {
