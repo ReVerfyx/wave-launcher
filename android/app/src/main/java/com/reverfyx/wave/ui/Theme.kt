@@ -17,6 +17,11 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -230,14 +235,11 @@ fun KeyValueRow(title: String, subtitle: String? = null, value: String? = null) 
 
 @Composable
 fun WaveBackground(content: @Composable () -> Unit) {
-    val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "bg")
+    val transition = rememberInfiniteTransition(label = "bg")
     val shift by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            androidx.compose.animation.core.tween(9000),
-            androidx.compose.animation.core.RepeatMode.Reverse,
-        ),
+        animationSpec = infiniteRepeatable(tween(9000), RepeatMode.Reverse),
         label = "shift",
     )
     Box(
