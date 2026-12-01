@@ -73,7 +73,7 @@ fun GameScreen(state: UiState, vm: WaveViewModel) {
 
     BackHandler(enabled = true) { menu = !menu }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(Modifier.fillMaxSize()) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
@@ -167,18 +167,6 @@ private fun LookArea() {
     Box(
         Modifier
             .fillMaxSize()
-            .pointerInput(Unit) {
-                detectTapGestures(
-                    onTap = {
-                        CallbackBridge.sendMouseKeycode(0, 0, true)
-                        CallbackBridge.sendMouseKeycode(0, 0, false)
-                    },
-                    onLongPress = {
-                        CallbackBridge.sendMouseKeycode(1, 0, true)
-                        CallbackBridge.sendMouseKeycode(1, 0, false)
-                    },
-                )
-            }
             .pointerInput(Unit) {
                 var x = CallbackBridge.mouseX
                 var y = CallbackBridge.mouseY
