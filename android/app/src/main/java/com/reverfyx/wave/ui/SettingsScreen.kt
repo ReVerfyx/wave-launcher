@@ -188,6 +188,13 @@ fun SettingsScreen(
             Spacer(Modifier.height(12.dp))
             Text("Версия Java", color = WaveText, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(8.dp))
+            Text(
+                "Авто подбирает Java под версию. Для Forge и версий до 1.17 всегда используется Java 8.",
+                color = WaveMuted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+            )
+            Spacer(Modifier.height(8.dp))
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -196,7 +196,7 @@ fun MainMenu(state: UiState, vm: WaveViewModel) {
             }
         }
         Text(
-            "0.3.2",
+            "0.3.3",
             color = Color(0xFF6E6E6E),
             fontSize = 10.sp,
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 16.dp),
@@ -204,7 +204,7 @@ fun MainMenu(state: UiState, vm: WaveViewModel) {
     }
 
     if (picker) {
-        VersionPickerSheet(state, onDismiss = { picker = false }) { id ->
+        VersionPickerSheet(state, onDismiss = { picker = false }, onRefresh = { vm.refreshManifest(true) }) { id ->
             vm.selectVersion(id)
             picker = false
         }
@@ -275,12 +275,26 @@ fun AccountChip(name: String, onClick: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VersionPickerSheet(state: UiState, onDismiss: () -> Unit, onSelect: (String) -> Unit) {
+fun VersionPickerSheet(
+    state: UiState,
+    onDismiss: () -> Unit,
+    onRefresh: () -> Unit,
+    onSelect: (String) -> Unit,
+) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = Color(0xFF2B2B2B)) {
         Column(Modifier.padding(horizontal = 18.dp)) {
             Text("Выбор версии", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
+            if (state.versions.isEmpty()) {
+                Text(
+                    if (state.manifestLoaded) "Список пуст" else "Список версий ещё не загружен",
+                    color = WaveMuted,
+                    fontSize = 13.sp,
+                )
+                TextButton(onClick = onRefresh) { Text("Обновить", color = WavePrimary) }
+                Spacer(Modifier.height(8.dp))
+            }
             androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().height(520.dp)) {
                 items(state.versions.take(120).size) { index ->
                     val version = state.versions[index]

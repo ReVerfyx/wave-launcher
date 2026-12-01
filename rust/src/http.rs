@@ -202,6 +202,17 @@ impl Client {
         serde_json::from_str(&body).with_context(|| format!("parsing JSON from {}", url))
     }
 
+    pub fn get_json_direct<T: DeserializeOwned>(&self, url: &str) -> Result<T> {
+        let resp = self
+            .agent
+            .get(url)
+            .set("Accept", "application/json")
+            .call()
+            .with_context(|| format!("GET {}", url))?;
+        let body = resp.into_string().context("reading response body")?;
+        serde_json::from_str(&body).with_context(|| format!("parsing JSON from {}", url))
+    }
+
     pub fn get_json_auth<T: DeserializeOwned>(&self, url: &str, header: &str, value: &str) -> Result<T> {
         let (_, base) = cfg();
         let target = mirror_url(url, &base).unwrap_or_else(|| url.to_string());

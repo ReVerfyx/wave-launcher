@@ -55,6 +55,10 @@ impl VersionManifest {
                 Ok(m)
             }
             Err(e) => {
+                if let Ok(m) = client.get_json_direct::<Self>(MANIFEST_URL) {
+                    let _ = util::write_json(cache, &m);
+                    return Ok(m);
+                }
                 if cache.exists() {
                     util::read_json(cache)
                 } else {
