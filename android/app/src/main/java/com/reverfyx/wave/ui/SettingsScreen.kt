@@ -1,5 +1,6 @@
 package com.reverfyx.wave.ui
 
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
