@@ -70,7 +70,6 @@ impl RuntimeManifest {
             .iter()
             .copied()
             .find(|c| c.java_major.unwrap_or(0) >= required)
-            .or_else(|| candidates.last().copied())
     }
 }
 

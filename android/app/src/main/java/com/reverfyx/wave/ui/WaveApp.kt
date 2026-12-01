@@ -264,10 +264,7 @@ fun HomeScreen(state: UiState, vm: WaveViewModel) {
                 enabled = state.selectedVersion.isNotBlank() && !state.busy,
                 loading = state.busy,
             ) { vm.install() }
-            Spacer(Modifier.height(10.dp))
-            OutlinedAction("Установить Fabric для модов", enabled = state.selectedVersion.isNotBlank() && !state.busy) {
-                vm.installFabric()
-            }
+
         } else {
             BigButton(
                 text = if (state.running) "Игра запущена" else "Играть",
