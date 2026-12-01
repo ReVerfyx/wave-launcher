@@ -75,7 +75,6 @@ private val tabs = listOf(
     TabItem("Версии", Icons.Filled.List, 1),
     TabItem("Моды", Icons.Filled.Star, 2),
     TabItem("Настройки", Icons.Filled.Settings, 3),
-    TabItem("Аккаунт", Icons.Filled.AccountCircle, 4),
 )
 
 @Composable
@@ -204,103 +203,81 @@ fun HomeScreen(state: UiState, vm: WaveViewModel) {
     ) {
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Wave", color = WaveText, fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = (-1).sp)
-                Text("Minecraft", color = WaveMuted, fontSize = 12.sp)
-            }
+            Text("Wave", color = WaveText, fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = (-1).sp, modifier = Modifier.weight(1f))
             AccountChip(name = state.account?.name ?: "Гость", onClick = { vm.openTab(4) })
         }
-        Spacer(Modifier.height(26.dp))
+
+        Spacer(Modifier.weight(0.8f))
 
         Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = WaveSurface.copy(alpha = 0.78f),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)),
+            shape = RoundedCornerShape(20.dp),
+            color = WaveSurface.copy(alpha = 0.7f),
+            onClick = { picker = true },
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(Modifier.padding(20.dp)) {
-                Text("ВЕРСИЯ", color = WaveMuted, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("ВЕРСИЯ", color = WaveMuted, fontSize = 9.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold)
                     Text(
                         state.selectedVersion.ifEmpty { "Не выбрана" },
                         color = WaveText,
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.Black,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
                     )
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = WaveSurfaceHi,
-                        onClick = { picker = true },
-                    ) {
-                        Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Сменить", color = WaveText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            Spacer(Modifier.width(4.dp))
-                            Icon(Icons.Filled.KeyboardArrowDown, null, tint = WaveMuted, modifier = Modifier.size(18.dp))
-                        }
-                    }
                 }
-                Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TypeBadge(if (fabric) "fabric" else selected?.type ?: "release", if (fabric) WaveViolet else WavePrimary)
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (installed) "установлена" else "не установлена", color = WaveMuted, fontSize = 12.sp)
-                }
-                Spacer(Modifier.height(6.dp))
-                if (state.accounts.isEmpty()) {
-                    Text("Создай аккаунт на вкладке «Аккаунт»", color = WaveDanger, fontSize = 12.sp)
-                }
+                Text(
+                    if (fabric) "Fabric" else if (installed) "готово" else "не скачана",
+                    color = if (installed) WavePrimary else WaveMuted,
+                    fontSize = 12.sp,
+                )
+                Spacer(Modifier.width(6.dp))
+                Icon(Icons.Filled.KeyboardArrowDown, null, tint = WaveMuted, modifier = Modifier.size(20.dp))
             }
         }
 
-        Spacer(Modifier.height(18.dp))
-        if (!installed) {
-            BigButton(
-                text = "Скачать версию",
-                icon = Icons.Filled.PlayArrow,
-                enabled = state.selectedVersion.isNotBlank() && !state.busy,
-                loading = state.busy,
-            ) { vm.install() }
+        Spacer(Modifier.height(12.dp))
 
-        } else {
+        if (installed) {
             BigButton(
                 text = if (state.running) "Игра запущена" else "Играть",
                 icon = Icons.Filled.PlayArrow,
                 enabled = state.account != null && !state.busy && !state.running,
-                loading = state.busy && state.stage == "Подготовка",
+                loading = state.busy,
             ) { vm.launch() }
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SmallAction("Моды", Modifier.weight(1f)) { vm.openTab(2) }
-                SmallAction("Консоль", Modifier.weight(1f)) { vm.setConsole(true) }
-                SmallAction("Обновить", Modifier.weight(1f)) { vm.install(state.selectedVersion) }
-            }
+        } else {
+            BigButton(
+                text = "Скачать",
+                icon = Icons.Filled.PlayArrow,
+                enabled = state.selectedVersion.isNotBlank() && !state.busy,
+                loading = state.busy,
+            ) { vm.install() }
         }
 
-        if (state.progress != null && state.busy) {
-            Spacer(Modifier.height(16.dp))
-            val fraction = state.progress.fraction
-            Column(Modifier.fillMaxWidth()) {
-                Text(
-                    state.stage.ifEmpty { "Загрузка" },
-                    color = WaveText,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-                Spacer(Modifier.height(6.dp))
-                LinearProgressIndicator(
-                    progress = { fraction },
-                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
-                    color = WavePrimary,
-                    trackColor = WaveSurfaceHi,
-                )
-            }
+        if (state.busy) {
+            Spacer(Modifier.height(14.dp))
+            val fraction = state.progress?.fraction ?: 0f
+            Text(state.stage.ifEmpty { "Загрузка" }, color = WaveMuted, fontSize = 12.sp)
+            Spacer(Modifier.height(6.dp))
+            LinearProgressIndicator(
+                progress = { fraction },
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                color = WavePrimary,
+                trackColor = WaveSurfaceHi,
+            )
         }
 
         Spacer(Modifier.weight(1f))
+
+        if (state.account == null) {
+            Text(
+                "Создай профиль во вкладке «Аккаунт»",
+                color = WaveMuted,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(bottom = 12.dp),
+            )
+        }
     }
 
     if (picker) {
