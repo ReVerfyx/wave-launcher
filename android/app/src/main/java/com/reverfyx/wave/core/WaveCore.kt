@@ -20,8 +20,8 @@ object WaveCore {
     external fun nativeDefaultSettings(ramMb: Int): String
     external fun nativeOfflineAccount(name: String): String
     external fun nativeFabricInstall(game: String): String
-    external fun nativeModSearch(query: String, kind: String, loader: String, game: String, offset: Int, limit: Int): String
-    external fun nativeModInstall(project: String, kind: String, gameDir: String, game: String, loader: String): String
+    external fun nativeModSearch(query: String, kind: String, source: String, apiKey: String, loader: String, game: String, offset: Int, limit: Int): String
+    external fun nativeModInstall(project: String, kind: String, source: String, apiKey: String, gameDir: String, game: String, loader: String): String
     external fun nativeZipInstall(url: String, kind: String, gameDir: String, name: String): String
     external fun nativeModList(kind: String, gameDir: String): String
     external fun nativeAddonDelete(path: String): String

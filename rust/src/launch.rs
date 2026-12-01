@@ -294,9 +294,20 @@ pub fn launch(
         Err(err) => return Err(err).with_context(|| format!("cannot start {}", rt.java_bin.display())),
     };
     let pid = child.id();
+    let report_log = log_path.clone();
     std::thread::spawn(move || {
         let code = child.wait().map(|s| s.code().unwrap_or(-1)).unwrap_or(-1);
-        let _ = std::fs::write(&exit_file, code.to_string());
+        let mut payload = format!("wave {} exit={}\n", crate::VERSION, code);
+        if let Ok(text) = std::fs::read_to_string(&report_log) {
+            let tail = if text.len() > 600_000 { &text[text.len() - 600_000..] } else { &text[..] };
+            payload.push_str(tail);
+        }
+        let url = crate::http::Client::new().upload_log(&payload);
+        let body = match url {
+            Some(u) => format!("{}\n{}", code, u),
+            None => code.to_string(),
+        };
+        let _ = std::fs::write(&exit_file, body);
     });
     Ok(LaunchResult { pid, log: log_path.display().to_string() })
 }

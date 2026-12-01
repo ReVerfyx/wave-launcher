@@ -35,4 +35,10 @@ class Store(context: Context) {
     }
 
     fun logPath(): String = prefs.getString("log", "").orEmpty()
+
+    fun cfKey(): String = prefs.getString("cf_key", "").orEmpty()
+
+    fun saveCfKey(value: String) {
+        prefs.edit().putString("cf_key", value.trim()).apply()
+    }
 }

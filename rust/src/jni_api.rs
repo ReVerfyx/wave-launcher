@@ -278,6 +278,8 @@ pub extern "system" fn Java_com_reverfyx_wave_core_WaveCore_nativeModSearch(
     _this: JObject,
     query: JString,
     kind: JString,
+    source: JString,
+    api_key: JString,
     loader: JString,
     game: JString,
     offset: jni::sys::jint,
@@ -286,9 +288,11 @@ pub extern "system" fn Java_com_reverfyx_wave_core_WaveCore_nativeModSearch(
     let result = (|| {
         let query = get_string(&mut env, &query)?;
         let kind = get_string(&mut env, &kind)?;
+        let source = get_string(&mut env, &source)?;
+        let api_key = get_string(&mut env, &api_key)?;
         let loader = get_string(&mut env, &loader)?;
         let game = get_string(&mut env, &game)?;
-        let value = crate::addons::search(client(), &query, &kind, &loader, &game, offset.max(0) as u32, limit.max(1) as u32)?;
+        let value = crate::addons::search(client(), &query, &kind, &source, &api_key, &loader, &game, offset.max(0) as u32, limit.max(1) as u32)?;
         json(&value)
     })();
     finish(&mut env, result)
@@ -300,6 +304,8 @@ pub extern "system" fn Java_com_reverfyx_wave_core_WaveCore_nativeModInstall(
     _this: JObject,
     project: JString,
     kind: JString,
+    source: JString,
+    api_key: JString,
     game_dir: JString,
     game: JString,
     loader: JString,
@@ -307,10 +313,12 @@ pub extern "system" fn Java_com_reverfyx_wave_core_WaveCore_nativeModInstall(
     let result = (|| {
         let project = get_string(&mut env, &project)?;
         let kind = get_string(&mut env, &kind)?;
+        let source = get_string(&mut env, &source)?;
+        let api_key = get_string(&mut env, &api_key)?;
         let dir = get_string(&mut env, &game_dir)?;
         let game = get_string(&mut env, &game)?;
         let loader = get_string(&mut env, &loader)?;
-        let value = crate::addons::install_project(client(), std::path::Path::new(&dir), &project, &kind, &game, &loader)?;
+        let value = crate::addons::install_project(client(), std::path::Path::new(&dir), &project, &kind, &source, &api_key, &game, &loader)?;
         json(&value)
     })();
     finish(&mut env, result)

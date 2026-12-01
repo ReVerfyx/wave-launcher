@@ -1,5 +1,6 @@
 package com.reverfyx.wave.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
@@ -75,6 +76,9 @@ fun WaveApp(vm: WaveViewModel) {
     }
 
     WaveTheme {
+        BackHandler(enabled = state.showConsole || state.tab != 0) {
+            if (state.showConsole) vm.setConsole(false) else vm.openTab(0)
+        }
         if (state.showConsole) {
             ConsoleScreen(state, onBack = { vm.setConsole(false) }, onRefresh = vm::refreshLog)
             return@WaveTheme
@@ -192,7 +196,7 @@ fun MainMenu(state: UiState, vm: WaveViewModel) {
             }
         }
         Text(
-            "0.3.0",
+            "0.3.1",
             color = Color(0xFF6E6E6E),
             fontSize = 10.sp,
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 16.dp),

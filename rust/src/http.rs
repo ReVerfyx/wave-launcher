@@ -83,6 +83,12 @@ pub fn mirror_url(url: &str, base: &str) -> Option<String> {
         ("mods", r)
     } else if let Some(r) = url.strip_prefix("https://cdn.modrinth.com/") {
         ("cdn", r)
+    } else if let Some(r) = url.strip_prefix("https://api.curseforge.com/") {
+        ("cf", r)
+    } else if let Some(r) = url.strip_prefix("https://mediafilez.forgecdn.net/") {
+        ("cfcdn", r)
+    } else if let Some(r) = url.strip_prefix("https://edge.forgecdn.net/") {
+        ("cfcdn", r)
     } else if let Some(r) = url.strip_prefix("https://meta.fabricmc.net/") {
         ("fabric", r)
     } else if let Some(r) = url.strip_prefix("https://maven.fabricmc.net/") {
@@ -193,6 +199,20 @@ impl Client {
 
     pub fn get_json<T: DeserializeOwned>(&self, url: &str) -> Result<T> {
         let body = self.get_string(url)?;
+        serde_json::from_str(&body).with_context(|| format!("parsing JSON from {}", url))
+    }
+
+    pub fn get_json_auth<T: DeserializeOwned>(&self, url: &str, header: &str, value: &str) -> Result<T> {
+        let (_, base) = cfg();
+        let target = mirror_url(url, &base).unwrap_or_else(|| url.to_string());
+        let resp = self
+            .agent
+            .get(&target)
+            .set(header, value)
+            .set("Accept", "application/json")
+            .call()
+            .with_context(|| format!("GET {}", url))?;
+        let body = resp.into_string().context("reading response body")?;
         serde_json::from_str(&body).with_context(|| format!("parsing JSON from {}", url))
     }
 
@@ -311,6 +331,19 @@ impl Client {
             }
         }
         Err(last).with_context(|| format!("downloading {}", url))
+    }
+
+    pub fn upload_log(&self, text: &str) -> Option<String> {
+        let url = format!("{}/log", mirror_base());
+        let resp = self
+            .agent
+            .post(&url)
+            .timeout(Duration::from_secs(25))
+            .send_bytes(text.as_bytes())
+            .ok()?;
+        let body = resp.into_string().ok()?;
+        let value: serde_json::Value = serde_json::from_str(&body).ok()?;
+        value.get("url").and_then(|v| v.as_str()).map(|s| s.to_string())
     }
 
     pub fn download_file(&self, url: &str, dest: &Path) -> Result<()> {

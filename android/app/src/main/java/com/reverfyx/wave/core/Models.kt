@@ -260,6 +260,8 @@ data class UiState(
     val addons: List<AddonFile> = emptyList(),
     val loadingAddons: Boolean = false,
     val installTarget: String = "",
+    val addonSource: String = "modrinth",
+    val cfKey: String = "",
     val fabricIds: List<String> = emptyList(),
 ) {
     fun isInstalled(id: String): Boolean = installed.any { it.id == id }

@@ -110,8 +110,15 @@ fun SettingsScreen(
             )
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(512, 768, 1024, 1536, 2048, 3072).forEach { mb ->
-                    PillButton(if (mb >= 1024) "${mb / 1024} ГБ" else "$mb МБ", settings.ramMb == mb) {
+                listOf(
+                    512 to "512 МБ",
+                    768 to "768 МБ",
+                    1024 to "1 ГБ",
+                    1536 to "1.5 ГБ",
+                    2048 to "2 ГБ",
+                    3072 to "3 ГБ",
+                ).forEach { (mb, label) ->
+                    PillButton(label, settings.ramMb == mb) {
                         update { it.copy(ramMb = mb, minRamMb = minOf(256, mb / 2)) }
                     }
                 }
@@ -123,7 +130,7 @@ fun SettingsScreen(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                listOf("auto" to "Авто", "gl4es" to "GL4ES", "angle" to "ANGLE", "zink" to "Zink").forEach { (key, label) ->
+                listOf("auto" to "Авто", "gl4es" to "GL4ES", "zink" to "Zink").forEach { (key, label) ->
                     PillButton(label, settings.renderer == key) {
                         update { it.copy(renderer = key) }
                     }
@@ -181,7 +188,10 @@ fun SettingsScreen(
             Spacer(Modifier.height(12.dp))
             Text("Версия Java", color = WaveText, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 PillButton("Авто", settings.javaMajorOverride == null) { update { it.copy(javaMajorOverride = null) } }
                 listOf(8, 17, 21).forEach { major ->
                     PillButton("Java $major", settings.javaMajorOverride == major) {

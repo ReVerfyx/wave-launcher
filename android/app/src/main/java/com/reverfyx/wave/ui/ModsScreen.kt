@@ -72,7 +72,7 @@ fun ModsScreen(state: UiState, vm: WaveViewModel, onBack: () -> Unit) {
     val fabric = state.selectedVersion.startsWith("fabric-loader")
 
     LaunchedEffect(state.addonKind) { vm.refreshAddons(state.addonKind) }
-    LaunchedEffect(query, state.addonKind) {
+    LaunchedEffect(query, state.addonKind, state.addonSource) {
         if (query.length >= 2) {
             delay(450)
             vm.searchAddons(query, state.addonKind)
@@ -92,7 +92,11 @@ fun ModsScreen(state: UiState, vm: WaveViewModel, onBack: () -> Unit) {
             }
             Column(Modifier.weight(1f)) {
                 Text("Моды", color = WaveText, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Modrinth · моды, шейдеры, текстуры", color = WaveMuted, fontSize = 12.sp)
+                Text(
+                    (if (state.addonSource == "curseforge") "CurseForge" else "Modrinth") + " · моды, шейдеры, текстуры",
+                    color = WaveMuted,
+                    fontSize = 12.sp,
+                )
             }
             IconButton(onClick = { zipDialog = true }) {
                 Icon(Icons.Filled.Add, "Добавить zip по ссылке", tint = WaveMuted)
@@ -106,6 +110,27 @@ fun ModsScreen(state: UiState, vm: WaveViewModel, onBack: () -> Unit) {
             kinds.forEach { kind ->
                 PillButton(kind.label, state.addonKind == kind.key) { vm.setAddonKind(kind.key) }
             }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PillButton("Modrinth", state.addonSource == "modrinth") { vm.setAddonSource("modrinth") }
+            PillButton("CurseForge", state.addonSource == "curseforge") { vm.setAddonSource("curseforge") }
+        }
+        if (state.addonSource == "curseforge") {
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = state.cfKey,
+                onValueChange = vm::setCfKey,
+                placeholder = { Text("API key CurseForge", color = WaveMuted, fontSize = 13.sp) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                textStyle = androidx.compose.ui.text.TextStyle(color = WaveText, fontSize = 13.sp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = WavePrimary,
+                    unfocusedBorderColor = WaveSurfaceHi,
+                    cursorColor = WavePrimary,
+                ),
+            )
         }
         Spacer(Modifier.height(10.dp))
         OutlinedTextField(

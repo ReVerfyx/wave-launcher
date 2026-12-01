@@ -114,6 +114,7 @@ class WaveViewModel(app: Application) : AndroidViewModel(app) {
                         loading = false,
                         firstRun = accounts.isEmpty(),
                         fabricIds = installed.filter { it.type == "fabric" }.map { it.id },
+                        cfKey = store.cfKey(),
                     )
                 }
                 if (account != null) store.selectAccount(account.name)
@@ -367,6 +368,15 @@ class WaveViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(firstRun = false, tab = 0) }
     }
 
+    fun setAddonSource(source: String) {
+        _state.update { it.copy(addonSource = source, searchResults = emptyList()) }
+    }
+
+    fun setCfKey(value: String) {
+        store.saveCfKey(value)
+        _state.update { it.copy(cfKey = value.trim()) }
+    }
+
     fun setAddonKind(kind: String) {
         _state.update { it.copy(addonKind = kind, searchResults = emptyList(), searchQuery = "") }
         refreshAddons(kind)
@@ -386,7 +396,14 @@ class WaveViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             val game = stripFabric(_state.value.selectedVersion)
             val loader = if (kind == "mod") currentLoader() else ""
-            runCatching { ModHit.fromArray(WaveCore.nativeModSearch(query, kind, loader, game, 0, 30)) }
+            val state = _state.value
+            runCatching {
+                ModHit.fromArray(
+                    WaveCore.nativeModSearch(
+                        query, kind, state.addonSource, state.cfKey, loader, game, 0, 30,
+                    )
+                )
+            }
                 .onSuccess { hits -> _state.update { it.copy(searchResults = hits, searching = false) } }
                 .onFailure { t -> _state.update { it.copy(searching = false, error = "Поиск: ${t.message}") } }
         }
@@ -407,6 +424,8 @@ class WaveViewModel(app: Application) : AndroidViewModel(app) {
                 WaveCore.nativeModInstall(
                     project,
                     state.addonKind,
+                    state.addonSource,
+                    state.cfKey,
                     gameDirectory(),
                     stripFabric(state.selectedVersion),
                     if (state.addonKind == "mod") currentLoader() else "",

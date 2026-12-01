@@ -76,11 +76,16 @@ pub fn search(
     client: &Client,
     query: &str,
     project_type: &str,
+    source: &str,
+    api_key: &str,
     loader: &str,
     game_version: &str,
     offset: u32,
     limit: u32,
 ) -> Result<Value> {
+    if source == "curseforge" {
+        return search_curse(client, api_key, query, project_type, loader, game_version, offset, limit);
+    }
     let mut facets: Vec<String> = vec![format!("[\"project_type:{}\"]", project_type)];
     if project_type == "mod" && !loader.is_empty() && loader != "any" {
         facets.push(format!("[\"categories:{}\"]", loader));
@@ -163,9 +168,14 @@ pub fn install_project(
     base: &Path,
     project_id: &str,
     kind: &str,
+    source: &str,
+    api_key: &str,
     game_version: &str,
     loader: &str,
 ) -> Result<Value> {
+    if source == "curseforge" {
+        return install_curse(client, base, project_id, kind, api_key, game_version, loader);
+    }
     let mut url = format!("{}/v2/project/{}/version", MODRINTH, project_id);
     let mut sep = '?';
     if kind == "mod" {
@@ -262,6 +272,154 @@ fn extract_zip(archive: &Path, dest: &Path) -> Result<()> {
         std::io::copy(&mut entry, &mut file)?;
     }
     Ok(())
+}
+
+fn cf_class(kind: &str) -> u32 {
+    match kind {
+        "shader" | "shaderpack" | "shaderpacks" => 6552,
+        "resourcepack" | "resourcepacks" => 12,
+        _ => 6,
+    }
+}
+
+fn cf_loader(loader: &str) -> Option<u32> {
+    match loader {
+        "fabric" => Some(4),
+        "forge" => Some(1),
+        "quilt" => Some(5),
+        "neoforge" => Some(6),
+        _ => None,
+    }
+}
+
+fn cf_get(client: &Client, key: &str, url: &str) -> Result<Value> {
+    if key.trim().is_empty() {
+        bail!("CurseForge API key не задан (Настройки → Загрузки)");
+    }
+    client.get_json_auth(url, "x-api-key", key.trim())
+}
+
+pub fn search_curse(
+    client: &Client,
+    key: &str,
+    query: &str,
+    project_type: &str,
+    loader: &str,
+    game_version: &str,
+    offset: u32,
+    limit: u32,
+) -> Result<Value> {
+    let mut url = format!(
+        "{}/v1/mods/search?gameId=432&classId={}&searchFilter={}&index={}&pageSize={}&sortField=6&sortOrder=desc",
+        MODRINTH.replace("api.modrinth.com", "api.curseforge.com"),
+        cf_class(project_type),
+        urlencode(query),
+        offset,
+        limit.min(50)
+    );
+    if !game_version.is_empty() {
+        url.push_str(&format!("&gameVersion={}", urlencode(game_version)));
+    }
+    if project_type == "mod" {
+        if let Some(kind) = cf_loader(loader) {
+            url.push_str(&format!("&modLoaderType={}", kind));
+        }
+    }
+    let value = cf_get(client, key, &url)?;
+    let data = value.get("data").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    let mut items = Vec::new();
+    for hit in data {
+        let id = hit.get("id").and_then(|v| v.as_i64()).unwrap_or(0);
+        if id == 0 {
+            continue;
+        }
+        let author = hit
+            .get("authors")
+            .and_then(|v| v.as_array())
+            .and_then(|a| a.first())
+            .and_then(|a| a.get("name"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        let icon = hit
+            .get("logo")
+            .and_then(|v| v.get("thumbnailUrl"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        let cats: Vec<String> = hit
+            .get("categories")
+            .and_then(|v| v.as_array())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|c| c.get("name").and_then(|n| n.as_str()).map(|s| s.to_string()))
+                    .collect()
+            })
+            .unwrap_or_default();
+        items.push(json!({
+            "id": id.to_string(),
+            "title": hit.get("name").cloned().unwrap_or(Value::Null),
+            "description": hit.get("summary").cloned().unwrap_or(Value::Null),
+            "author": author,
+            "downloads": hit.get("downloadCount").cloned().unwrap_or(Value::Null),
+            "icon_url": icon,
+            "categories": cats,
+        }));
+    }
+    let total = value
+        .get("pagination")
+        .and_then(|p| p.get("totalCount"))
+        .cloned()
+        .unwrap_or(json!(items.len()));
+    Ok(json!({ "total": total, "hits": items }))
+}
+
+pub fn install_curse(
+    client: &Client,
+    base: &Path,
+    project_id: &str,
+    kind: &str,
+    key: &str,
+    game_version: &str,
+    loader: &str,
+) -> Result<Value> {
+    let mut url = format!(
+        "{}/v1/mods/{}/files?pageSize=20",
+        MODRINTH.replace("api.modrinth.com", "api.curseforge.com"),
+        project_id
+    );
+    if !game_version.is_empty() {
+        url.push_str(&format!("&gameVersion={}", urlencode(game_version)));
+    }
+    if kind == "mod" {
+        if let Some(kind) = cf_loader(loader) {
+            url.push_str(&format!("&modLoaderType={}", kind));
+        }
+    }
+    let value = cf_get(client, key, &url)?;
+    let files = value.get("data").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    let file = files
+        .iter()
+        .find(|f| f.get("downloadUrl").and_then(|v| v.as_str()).map(|s| !s.is_empty()).unwrap_or(false))
+        .context("CurseForge: нет файла с доступным downloadUrl")?;
+    let download = file.get("downloadUrl").and_then(|v| v.as_str()).unwrap_or("");
+    let name = file.get("fileName").and_then(|v| v.as_str()).unwrap_or("mod.jar");
+    let size = file.get("fileLength").and_then(|v| v.as_u64());
+    let sha1 = file
+        .get("hashes")
+        .and_then(|v| v.as_array())
+        .and_then(|a| a.iter().find(|h| h.get("algo").and_then(|v| v.as_u64()) == Some(1)))
+        .and_then(|h| h.get("value"))
+        .and_then(|v| v.as_str());
+    let dir = kind_dir(base, kind);
+    util::ensure_dir(&dir)?;
+    let dest = dir.join(safe_name(name));
+    let mut ignore = |_: u64, _: u64| {};
+    client.download(download, &dest, sha1, size, &mut ignore)?;
+    Ok(json!({
+        "name": safe_name(name),
+        "path": dest.display().to_string(),
+        "kind": kind,
+        "version": file.get("displayName").cloned().unwrap_or(Value::Null),
+    }))
 }
 
 #[derive(Deserialize)]
