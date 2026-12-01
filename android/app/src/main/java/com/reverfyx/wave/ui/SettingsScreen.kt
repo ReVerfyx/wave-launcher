@@ -55,6 +55,7 @@ fun SettingsScreen(state: UiState, vm: WaveViewModel, onOpenConsole: () -> Unit)
     var runtimeUrl by remember(settings.runtimeManifestUrl) { mutableStateOf(settings.runtimeManifestUrl.orEmpty()) }
     var widthText by remember(settings.width) { mutableStateOf(settings.width.toString()) }
     var heightText by remember(settings.height) { mutableStateOf(settings.height.toString()) }
+    var mirrorText by remember(settings.mirrorBase) { mutableStateOf(settings.mirrorBase) }
     val update: ((Settings) -> Settings) -> Unit = { block -> vm.updateSettings(block(settings)) }
 
     Column(
@@ -88,11 +89,19 @@ fun SettingsScreen(state: UiState, vm: WaveViewModel, onOpenConsole: () -> Unit)
                 ),
             )
             Text(
-                "Выделено для Java. Для 1.21+ рекомендуется 3–4 ГБ, для старых версий хватит 2 ГБ.",
+                "Выделено для Java. Эконом-режим (512 МБ) подходит для слабых телефонов, но 1.21+ может подтормаживать.",
                 color = WaveMuted,
                 fontSize = 11.sp,
                 lineHeight = 16.sp,
             )
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(512, 768, 1024, 1536, 2048, 3072).forEach { mb ->
+                    PillButton(if (mb >= 1024) "${mb / 1024} ГБ" else "$mb МБ", settings.ramMb == mb) {
+                        update { it.copy(ramMb = mb, minRamMb = minOf(256, mb / 2)) }
+                    }
+                }
+            }
             Spacer(Modifier.height(16.dp))
             Text("Рендер", color = WaveText, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(8.dp))
@@ -183,6 +192,42 @@ fun SettingsScreen(state: UiState, vm: WaveViewModel, onOpenConsole: () -> Unit)
                 "Например: -XX:+UseG1GC -XX:MaxGCPauseMillis=50",
                 color = WaveMuted,
                 fontSize = 11.sp,
+            )
+        }
+
+        Spacer(Modifier.height(14.dp))
+        GlassCard {
+            SectionHeader("ЗАГРУЗКИ")
+            Spacer(Modifier.height(12.dp))
+            Text("Откуда качать файлы", color = WaveText, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("auto" to "Авто", "mirror" to "Зеркало РФ", "official" to "Официально").forEach { (key, label) ->
+                    PillButton(label, settings.downloadSource == key) {
+                        update { it.copy(downloadSource = key) }
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Авто: сначала официальные серверы, при недоступности — зеркало. Для РФ рекомендуется «Зеркало РФ».",
+                color = WaveMuted,
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+            )
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                value = mirrorText,
+                onValueChange = {
+                    mirrorText = it
+                    update { s -> s.copy(mirrorBase = it.trim()) }
+                },
+                label = { Text("Адрес зеркала") },
+                placeholder = { Text("https://2.26.85.86/mc", color = WaveMuted) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = fieldColors(),
             )
         }
 

@@ -1,8 +1,14 @@
 package com.reverfyx.wave.ui
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,36 +25,37 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -58,15 +65,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.reverfyx.wave.WaveViewModel
 import com.reverfyx.wave.core.UiState
 
+private data class TabItem(val label: String, val icon: ImageVector, val index: Int)
+
 private val tabs = listOf(
-    Triple("Играть", Icons.Filled.PlayArrow, 0),
-    Triple("Версии", Icons.Filled.List, 1),
-    Triple("Настройки", Icons.Filled.Settings, 2),
-    Triple("Аккаунт", Icons.Filled.Person, 3),
+    TabItem("Играть", Icons.Filled.PlayArrow, 0),
+    TabItem("Версии", Icons.Filled.List, 1),
+    TabItem("Моды", Icons.Filled.Star, 2),
+    TabItem("Настройки", Icons.Filled.Settings, 3),
+    TabItem("Аккаунт", Icons.Filled.AccountCircle, 4),
 )
 
 @Composable
@@ -92,34 +101,28 @@ fun WaveApp(vm: WaveViewModel) {
             ConsoleScreen(state, onBack = { vm.setConsole(false) }, onRefresh = vm::refreshLog)
             return@WaveTheme
         }
+        if (state.loading) {
+            LoadingScreen()
+            return@WaveTheme
+        }
+        if (state.firstRun) {
+            OnboardingScreen(vm)
+            return@WaveTheme
+        }
         Scaffold(
             containerColor = Color.Transparent,
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = { WaveBottomBar(state.tab, vm::openTab) },
         ) { padding ->
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(Color(0xFF0A1526), WaveBg, WaveDeep))),
-            ) {
-                Box(
-                    Modifier
-                        .size(520.dp)
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(WavePrimary.copy(alpha = 0.10f), Color.Transparent),
-                                center = Offset(40f, 60f),
-                                radius = 700f,
-                            ),
-                        ),
-                )
-                Box(Modifier.padding(padding).fillMaxSize()) {
-                    Crossfade(targetState = state.tab, label = "tab") { tab ->
+            WaveBackground {
+                Crossfade(targetState = state.tab, label = "tab") { tab ->
+                    Box(Modifier.padding(padding)) {
                         when (tab) {
-                            0 -> HomeScreen(state, vm, onOpenConsole = { vm.setConsole(true) })
+                            0 -> HomeScreen(state, vm)
                             1 -> VersionsScreen(state, vm)
-                            2 -> SettingsScreen(state, vm, onOpenConsole = { vm.setConsole(true) })
-                            else -> AccountScreen(state, vm)
+                            2 -> ModsScreen(state, vm)
+                            3 -> SettingsScreen(state, vm, onOpenConsole = { vm.setConsole(true) })
+                            else -> AccountsScreen(state, vm)
                         }
                     }
                 }
@@ -129,250 +132,384 @@ fun WaveApp(vm: WaveViewModel) {
 }
 
 @Composable
-private fun WaveBottomBar(selected: Int, onSelect: (Int) -> Unit) {
-    Surface(color = Color(0xF20A0F19), tonalElevation = 0.dp) {
+fun LoadingScreen() {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF0C2030), WaveBg, WaveDeep))),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Wave", color = WaveText, fontSize = 44.sp, fontWeight = FontWeight.Black)
+            Spacer(Modifier.height(10.dp))
+            CircularProgressIndicator(color = WavePrimary, strokeWidth = 3.dp, modifier = Modifier.size(26.dp))
+        }
+    }
+}
+
+@Composable
+fun WaveBackground(content: @Composable () -> Unit) {
+    val transition = rememberInfiniteTransition(label = "bg")
+    val shift by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(9000), RepeatMode.Reverse),
+        label = "shift",
+    )
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF0B1B2B), WaveBg, WaveDeep))),
+    ) {
+        Box(
+            Modifier
+                .size(560.dp)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(WavePrimary.copy(alpha = 0.11f + 0.05f * shift), Color.Transparent),
+                        center = Offset(120f + 80f * shift, 40f),
+                        radius = 760f,
+                    ),
+                ),
+        )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(WaveAccent.copy(alpha = 0.10f), Color.Transparent),
+                        center = Offset(900f, 1500f),
+                        radius = 900f,
+                    ),
+                ),
+        )
+        content()
+    }
+}
+
+@Composable
+fun WaveBottomBar(current: Int, onSelect: (Int) -> Unit) {
+    Surface(
+        color = Color(0xFF0A1220).copy(alpha = 0.95f),
+        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         Row(
             Modifier
-                .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            tabs.forEach { (label, icon, index) ->
-                val active = index == selected
+            tabs.forEach { tab ->
+                val active = current == tab.index
+                val tint by animateColorAsState(if (active) WavePrimary else WaveMuted, label = "tint")
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(if (active) WavePrimary.copy(alpha = 0.12f) else Color.Transparent)
-                        .clickable { onSelect(index) }
-                        .padding(vertical = 8.dp),
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { onSelect(tab.index) }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                 ) {
-                    Icon(
-                        icon,
-                        contentDescription = label,
-                        tint = if (active) WavePrimary else WaveMuted,
-                        modifier = Modifier.size(22.dp),
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        label,
-                        color = if (active) WavePrimary else WaveMuted,
-                        fontSize = 11.sp,
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                    )
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (active) WavePrimary.copy(alpha = 0.14f) else Color.Transparent)
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Icon(tab.icon, contentDescription = tab.label, tint = tint, modifier = Modifier.size(22.dp))
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Text(tab.label, color = tint, fontSize = 10.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(state: UiState, vm: WaveViewModel, onOpenConsole: () -> Unit) {
-    val id = state.selectedVersion
-    val installed = state.isInstalled(id)
-    val installedInfo = state.installedVersion(id)
-    val canPlay = id.isNotBlank() && state.account != null && !state.busy
+fun HomeScreen(state: UiState, vm: WaveViewModel) {
+    var picker by remember { mutableStateOf(false) }
+    val installed = state.isInstalled(state.selectedVersion)
+    val selected = state.installedVersion(state.selectedVersion)
+    val fabric = state.selectedVersion.startsWith("fabric-loader")
 
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .statusBarsPadding()
             .padding(horizontal = 18.dp),
     ) {
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Wave", color = WaveText, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Minecraft launcher", color = WaveMuted, fontSize = 12.sp, letterSpacing = 1.2.sp)
+                Text("Wave", color = WaveText, fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = (-1).sp)
+                Text("Minecraft Bedrock style", color = WaveMuted, fontSize = 12.sp)
             }
-            IconButton(onClick = onOpenConsole) {
-                Icon(Icons.Filled.List, contentDescription = "Логи", tint = WaveMuted)
-            }
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = WaveSurfaceHi,
-                modifier = Modifier.clip(RoundedCornerShape(50)).clickable { vm.openTab(3) },
-            ) {
-                Row(
-                    Modifier.padding(start = 6.dp, end = 14.dp, top = 5.dp, bottom = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Avatar(state.account?.name ?: "?", 32.dp)
-                    Spacer(Modifier.width(8.dp))
-                    Column {
-                        Text(state.account?.name ?: "Добавить", color = WaveText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text("оффлайн", color = WaveMuted, fontSize = 10.sp)
-                    }
-                }
-            }
+            AccountChip(name = state.account?.name ?: "Гость", onClick = { vm.openTab(4) })
         }
+        Spacer(Modifier.height(26.dp))
 
-        Spacer(Modifier.height(20.dp))
-        GlassCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("ВЫБРАННАЯ ВЕРСИЯ", color = WaveMuted, fontSize = 10.sp, letterSpacing = 1.2.sp)
-                    Spacer(Modifier.height(6.dp))
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = WaveSurface.copy(alpha = 0.78f),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(Modifier.padding(20.dp)) {
+                Text("ВЫБРАННАЯ ВЕРСИЯ", color = WaveMuted, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        if (id.isBlank()) "Не выбрана" else id,
+                        state.selectedVersion.ifEmpty { "Не выбрана" },
                         color = WaveText,
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Black,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TypeBadge(installedInfo?.type ?: if (id.contains("snapshot") || id.contains("pre") || id.contains("rc")) "snapshot" else "release")
-                        Spacer(Modifier.width(8.dp))
-                        if (installed) {
-                            Text("Установлена", color = WavePrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        } else {
-                            Text("Не установлена", color = WaveMuted, fontSize = 12.sp)
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = WaveSurfaceHi,
+                        onClick = { picker = true },
+                    ) {
+                        Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Сменить", color = WaveText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.width(4.dp))
+                            Icon(Icons.Filled.KeyboardArrowDown, null, tint = WaveMuted, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = WaveSurfaceHi,
-                    modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable { vm.openTab(1) },
-                ) {
-                    Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Сменить", color = WaveText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = WaveMuted, modifier = Modifier.size(18.dp))
-                    }
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TypeBadge(if (fabric) "fabric" else selected?.type ?: "release", if (fabric) WaveViolet else WavePrimary)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (installed) "Установлена" + if (selected != null) " · Java ${selected.javaMajor}" else "Не установлена",
+                        color = WaveMuted,
+                        fontSize = 12.sp,
+                    )
                 }
-            }
-
-            if (state.busy) {
-                Spacer(Modifier.height(16.dp))
-                val progress = state.progress
-                LinearProgressIndicator(
-                    progress = { progress?.fraction ?: 0f },
-                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-                    color = WavePrimary,
-                    trackColor = WaveSurfaceHi,
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(state.stage.ifBlank { "Работаю" }, color = WaveMuted, fontSize = 12.sp)
-                    if (progress != null && progress.total > 0) {
-                        Text("${(progress.fraction * 100).toInt()}%", color = WavePrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    }
+                Spacer(Modifier.height(6.dp))
+                if (state.accounts.isEmpty()) {
+                    Text("Создай аккаунт на вкладке «Аккаунт»", color = WaveDanger, fontSize = 12.sp)
                 }
             }
         }
 
-        Spacer(Modifier.height(16.dp))
-        GradientButton(
-            text = when {
-                state.running -> "Игра запущена"
-                state.busy -> state.stage.ifBlank { "Подожди" }
-                !installed -> "Скачать версию"
-                else -> "Играть"
-            },
-            enabled = canPlay && id.isNotBlank(),
-            icon = Icons.Filled.PlayArrow,
-            onClick = { if (installed) vm.launch() else vm.install() },
-        )
-        if (state.account == null) {
+        Spacer(Modifier.height(18.dp))
+        if (!installed) {
+            BigButton(
+                text = "Скачать версию",
+                icon = Icons.Filled.PlayArrow,
+                enabled = state.selectedVersion.isNotBlank() && !state.busy,
+                loading = state.busy,
+            ) { vm.install() }
             Spacer(Modifier.height(10.dp))
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = WaveViolet.copy(alpha = 0.12f),
-                modifier = Modifier.fillMaxWidth().clickable { vm.openTab(3) },
-            ) {
-                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Person, contentDescription = null, tint = WaveViolet, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Добавь оффлайн-аккаунт, чтобы играть", color = WaveText, fontSize = 12.sp)
-                }
+            OutlinedAction("Установить Fabric для модов", enabled = state.selectedVersion.isNotBlank() && !state.busy) {
+                vm.installFabric()
+            }
+        } else {
+            BigButton(
+                text = if (state.running) "Игра запущена" else "Играть",
+                icon = Icons.Filled.PlayArrow,
+                enabled = state.account != null && !state.busy && !state.running,
+                loading = state.busy && state.stage == "Подготовка",
+            ) { vm.launch() }
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SmallAction("Моды", Modifier.weight(1f)) { vm.openTab(2) }
+                SmallAction("Консоль", Modifier.weight(1f)) { vm.setConsole(true) }
+                SmallAction("Обновить", Modifier.weight(1f)) { vm.install(state.selectedVersion) }
+            }
+        }
+
+        if (state.progress != null && state.busy) {
+            Spacer(Modifier.height(16.dp))
+            val fraction = state.progress.fraction
+            Column(Modifier.fillMaxWidth()) {
+                Text(
+                    state.stage.ifEmpty { "Загрузка" },
+                    color = WaveText,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                Spacer(Modifier.height(6.dp))
+                LinearProgressIndicator(
+                    progress = { fraction },
+                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                    color = WavePrimary,
+                    trackColor = WaveSurfaceHi,
+                )
             }
         }
 
         Spacer(Modifier.height(18.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatCard("Память", String.format("%.1f ГБ", state.settings.ramMb / 1024f), Modifier.weight(1f)) { vm.openTab(2) }
-            StatCard("Рендер", state.settings.renderer.uppercase(), Modifier.weight(1f)) { vm.openTab(2) }
-            StatCard("Java", "${installedInfo?.javaMajor ?: 17}", Modifier.weight(1f)) { vm.openTab(2) }
+            StatCard("Память", "${state.settings.ramMb} МБ", Modifier.weight(1f))
+            StatCard("Рендер", state.settings.renderer.uppercase(), Modifier.weight(1f))
+            StatCard("Java", "${selected?.javaMajor ?: 21}", Modifier.weight(1f))
         }
+        Spacer(Modifier.weight(1f))
+        Text(
+            "Wave ${com.reverfyx.wave.BuildConfig.VERSION_NAME} · зеркало для РФ внутри",
+            color = WaveMuted.copy(alpha = 0.7f),
+            fontSize = 11.sp,
+            modifier = Modifier.padding(bottom = 10.dp),
+        )
+    }
 
-        Spacer(Modifier.height(22.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            SectionHeader("УСТАНОВЛЕННЫЕ", Modifier.weight(1f))
-            IconButton(onClick = { vm.refreshManifest(true) }) {
-                Icon(Icons.Filled.Refresh, contentDescription = "Обновить", tint = WaveMuted, modifier = Modifier.size(18.dp))
+    if (picker) {
+        VersionPickerSheet(
+            state = state,
+            onDismiss = { picker = false },
+            onSelect = { id ->
+                vm.selectVersion(id)
+                picker = false
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun VersionPickerSheet(state: UiState, onDismiss: () -> Unit, onSelect: (String) -> Unit) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = WaveSurface,
+    ) {
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 6.dp)) {
+            Text("Выбор версии", color = WaveText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(10.dp))
+            val list = state.versions.take(80)
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().height(520.dp)) {
+                items(list.size) { index ->
+                    val version = list[index]
+                    val active = version.id == state.selectedVersion
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { onSelect(version.id) }
+                            .background(if (active) WavePrimary.copy(alpha = 0.10f) else Color.Transparent)
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(version.id, color = WaveText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                if (state.isInstalled(version.id)) "Установлена" else version.type,
+                                color = if (state.isInstalled(version.id)) WavePrimary else WaveMuted,
+                                fontSize = 11.sp,
+                            )
+                        }
+                        if (active) Icon(Icons.Filled.Star, null, tint = WavePrimary, modifier = Modifier.size(18.dp))
+                    }
+                }
+                item { Spacer(Modifier.height(18.dp)) }
             }
         }
-        if (state.installed.isEmpty()) {
-            EmptyHint(if (state.manifestLoaded) "Пока ничего не скачано. Выбери версию во вкладке «Версии»." else "Загружаю список версий…")
-        } else {
-            state.installed.take(6).forEach { version ->
-                InstalledRow(version.id, version.javaMajor, selected = version.id == id, onPlay = {
-                    vm.selectVersion(version.id)
-                    vm.launch()
-                }, onSelect = { vm.selectVersion(version.id) }, onDelete = { vm.uninstall(version.id) })
-                Spacer(Modifier.height(8.dp))
-            }
-        }
-
-        Spacer(Modifier.height(18.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Info, contentDescription = null, tint = WaveMuted, modifier = Modifier.size(14.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Wave 0.1.0 • arm64 • Android 8.0+", color = WaveMuted, fontSize = 11.sp)
-        }
-        Spacer(Modifier.height(24.dp))
     }
 }
 
 @Composable
-private fun InstalledRow(id: String, javaMajor: Int, selected: Boolean, onPlay: () -> Unit, onSelect: () -> Unit, onDelete: () -> Unit) {
+private fun BigButton(text: String, icon: ImageVector, enabled: Boolean, loading: Boolean, onClick: () -> Unit) {
+    val scale by animateFloatAsState(if (enabled) 1f else 0.98f, label = "scale")
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = if (enabled) WavePrimary else WaveSurfaceHi,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(66.dp)
+            .scale(scale)
+            .clickable(enabled = enabled, onClick = onClick),
+    ) {
+        Row(
+            Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (loading) {
+                CircularProgressIndicator(color = WaveDeep, strokeWidth = 3.dp, modifier = Modifier.size(24.dp))
+            } else {
+                Icon(icon, null, tint = if (enabled) WaveDeep else WaveMuted, modifier = Modifier.size(26.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text,
+                color = if (enabled) WaveDeep else WaveMuted,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Black,
+            )
+        }
+    }
+}
+
+@Composable
+private fun OutlinedAction(text: String, enabled: Boolean, onClick: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = if (selected) WavePrimary.copy(alpha = 0.08f) else WaveSurface.copy(alpha = 0.7f),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            if (selected) WavePrimary.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.05f),
-        ),
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onSelect),
+        color = Color.Transparent,
+        border = androidx.compose.foundation.BorderStroke(1.dp, WaveViolet.copy(alpha = if (enabled) 0.5f else 0.2f)),
+        modifier = Modifier.fillMaxWidth().height(48.dp).clickable(enabled = enabled, onClick = onClick),
     ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(id, color = WaveText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text("Java $javaMajor", color = WaveMuted, fontSize = 11.sp)
-            }
-            IconButton(onClick = onPlay) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = "Играть", tint = WavePrimary)
-            }
-            IconButton(onClick = onDelete) {
-                Icon(Icons.Filled.Delete, contentDescription = "Удалить", tint = WaveMuted, modifier = Modifier.size(20.dp))
-            }
+        Box(contentAlignment = Alignment.Center) {
+            Text(text, color = if (enabled) WaveViolet else WaveMuted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
 
 @Composable
-fun ErrorDialog(message: String, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Ошибка") },
-        text = { Text(message) },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Ок") } },
-    )
+private fun SmallAction(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = WaveSurface.copy(alpha = 0.8f),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.05f)),
+        modifier = modifier.height(46.dp).clickable(onClick = onClick),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(text, color = WaveText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        }
+    }
 }
 
 @Composable
-fun StatusBanner(text: String) {
-    Surface(color = WaveSurfaceHi, shape = RoundedCornerShape(14.dp)) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Warning, contentDescription = null, tint = WaveDanger, modifier = Modifier.size(16.dp))
+fun AccountChip(name: String, onClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = WaveSurface.copy(alpha = 0.85f),
+        onClick = onClick,
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Brush.linearGradient(listOf(WaveViolet, WaveAccent))),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(name.take(1).uppercase(), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black)
+            }
             Spacer(Modifier.width(8.dp))
-            Text(text, color = WaveText, fontSize = 12.sp)
+            Column {
+                Text(name, color = WaveText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("оффлайн", color = WaveMuted, fontSize = 10.sp)
+            }
         }
     }
+}
+
+@Composable
+fun Alert(title: String, text: String, onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        confirmButton = { TextButton(onClick = onClose) { Text("Ок") } },
+        title = { Text(title) },
+        text = { Text(text) },
+    )
 }

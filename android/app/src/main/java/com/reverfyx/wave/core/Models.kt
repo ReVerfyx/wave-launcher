@@ -102,10 +102,10 @@ data class Account(
 }
 
 data class Settings(
-    val ramMb: Int = 2048,
-    val minRamMb: Int = 512,
+    val ramMb: Int = 512,
+    val minRamMb: Int = 256,
     val renderer: String = "auto",
-    val resolutionScale: Float = 1.0f,
+    val resolutionScale: Float = 0.85f,
     val customResolution: Boolean = false,
     val width: Int = 1280,
     val height: Int = 720,
@@ -115,6 +115,8 @@ data class Settings(
     val autoUpdate: Boolean = true,
     val showLog: Boolean = true,
     val language: String = "ru",
+    val downloadSource: String = "auto",
+    val mirrorBase: String = "",
 ) {
     fun toJson(): String {
         val o = JSONObject()
@@ -129,6 +131,8 @@ data class Settings(
             .put("auto_update", autoUpdate)
             .put("show_log", showLog)
             .put("language", language)
+            .put("download_source", downloadSource)
+            .put("mirror_base", mirrorBase)
         if (javaMajorOverride != null) o.put("java_major_override", javaMajorOverride)
         if (!runtimeManifestUrl.isNullOrBlank()) o.put("runtime_manifest_url", runtimeManifestUrl)
         return o.toString()
@@ -138,10 +142,10 @@ data class Settings(
         fun parse(raw: String): Settings {
             val o = JSONObject(raw)
             return Settings(
-                ramMb = o.optInt("ram_mb", 2048),
-                minRamMb = o.optInt("min_ram_mb", 512),
+                ramMb = o.optInt("ram_mb", 512),
+                minRamMb = o.optInt("min_ram_mb", 256),
                 renderer = o.optString("renderer", "auto"),
-                resolutionScale = o.optDouble("resolution_scale", 1.0).toFloat(),
+                resolutionScale = o.optDouble("resolution_scale", 0.85).toFloat(),
                 customResolution = o.optBoolean("custom_resolution", false),
                 width = o.optInt("width", 1280),
                 height = o.optInt("height", 720),
@@ -151,6 +155,8 @@ data class Settings(
                 autoUpdate = o.optBoolean("auto_update", true),
                 showLog = o.optBoolean("show_log", true),
                 language = o.optString("language", "ru"),
+                downloadSource = o.optString("download_source", "auto"),
+                mirrorBase = o.optString("mirror_base", ""),
             )
         }
     }
@@ -166,6 +172,62 @@ data class LaunchInfo(val pid: Int, val log: String) {
         fun parse(raw: String): LaunchInfo {
             val o = JSONObject(raw)
             return LaunchInfo(o.optInt("pid"), o.optString("log"))
+        }
+    }
+}
+
+data class ModHit(
+    val id: String,
+    val title: String,
+    val description: String,
+    val author: String,
+    val downloads: Long,
+    val iconUrl: String,
+    val categories: List<String>,
+) {
+    companion object {
+        fun fromArray(raw: String): List<ModHit> {
+            val root = JSONObject(raw)
+            val hits = root.optJSONArray("hits") ?: JSONArray()
+            val list = ArrayList<ModHit>(hits.length())
+            for (i in 0 until hits.length()) {
+                val hit = hits.optJSONObject(i) ?: continue
+                val cats = ArrayList<String>()
+                val arr = hit.optJSONArray("categories")
+                if (arr != null) for (j in 0 until arr.length()) cats += arr.optString(j)
+                list += ModHit(
+                    id = hit.optString("id"),
+                    title = hit.optString("title"),
+                    description = hit.optString("description"),
+                    author = hit.optString("author"),
+                    downloads = hit.optLong("downloads"),
+                    iconUrl = hit.optString("icon_url"),
+                    categories = cats,
+                )
+            }
+            return list
+        }
+    }
+}
+
+data class AddonFile(
+    val name: String,
+    val path: String,
+    val size: Long,
+) {
+    companion object {
+        fun fromArray(raw: String): List<AddonFile> {
+            val arr = JSONArray(raw)
+            val list = ArrayList<AddonFile>(arr.length())
+            for (i in 0 until arr.length()) {
+                val item = arr.optJSONObject(i) ?: continue
+                list += AddonFile(
+                    name = item.optString("name"),
+                    path = item.optString("path"),
+                    size = item.optLong("size"),
+                )
+            }
+            return list
         }
     }
 }
@@ -190,6 +252,15 @@ data class UiState(
     val tab: Int = 0,
     val manifestLoaded: Boolean = false,
     val showConsole: Boolean = false,
+    val firstRun: Boolean = false,
+    val addonKind: String = "mod",
+    val searchQuery: String = "",
+    val searchResults: List<ModHit> = emptyList(),
+    val searching: Boolean = false,
+    val addons: List<AddonFile> = emptyList(),
+    val loadingAddons: Boolean = false,
+    val installTarget: String = "",
+    val fabricIds: List<String> = emptyList(),
 ) {
     fun isInstalled(id: String): Boolean = installed.any { it.id == id }
     fun installedVersion(id: String): InstalledVersion? = installed.firstOrNull { it.id == id }

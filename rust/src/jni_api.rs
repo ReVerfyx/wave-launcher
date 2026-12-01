@@ -108,6 +108,23 @@ pub extern "system" fn Java_com_reverfyx_wave_core_WaveCore_nativeInit(
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_reverfyx_wave_core_WaveCore_nativeSetMirror(
+    mut env: JNIEnv,
+    _this: JObject,
+    source: JString,
+    base: JString,
+) -> jstring {
+    let result = (|| {
+        let src = get_string(&mut env, &source)?;
+        let raw = get_string(&mut env, &base)?;
+        let base = if raw.trim().is_empty() { None } else { Some(raw.as_str()) };
+        crate::http::set_mirror(&src, base);
+        Ok("ok".to_string())
+    })();
+    finish(&mut env, result)
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_reverfyx_wave_core_WaveCore_nativeManifest(
     mut env: JNIEnv,
     _this: JObject,
@@ -236,6 +253,129 @@ pub extern "system" fn Java_com_reverfyx_wave_core_WaveCore_nativeOfflineAccount
         let name = get_string(&mut env, &name)?;
         let account = Account::offline(&name)?;
         json(&account)
+    })();
+    finish(&mut env, result)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_reverfyx_wave_core_WaveCore_nativeFabricInstall(
+    mut env: JNIEnv,
+    _this: JObject,
+    game: JString,
+) -> jstring {
+    let result = (|| {
+        let paths = paths()?;
+        let game = get_string(&mut env, &game)?;
+        let value = crate::addons::fabric_install(paths, client(), &game, None)?;
+        json(&value)
+    })();
+    finish(&mut env, result)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_reverfyx_wave_core_WaveCore_nativeModSearch(
+    mut env: JNIEnv,
+    _this: JObject,
+    query: JString,
+    kind: JString,
+    loader: JString,
+    game: JString,
+    offset: jni::sys::jint,
+    limit: jni::sys::jint,
+) -> jstring {
+    let result = (|| {
+        let query = get_string(&mut env, &query)?;
+        let kind = get_string(&mut env, &kind)?;
+        let loader = get_string(&mut env, &loader)?;
+        let game = get_string(&mut env, &game)?;
+        let value = crate::addons::search(client(), &query, &kind, &loader, &game, offset.max(0) as u32, limit.max(1) as u32)?;
+        json(&value)
+    })();
+    finish(&mut env, result)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_reverfyx_wave_core_WaveCore_nativeModInstall(
+    mut env: JNIEnv,
+    _this: JObject,
+    project: JString,
+    kind: JString,
+    game_dir: JString,
+    game: JString,
+    loader: JString,
+) -> jstring {
+    let result = (|| {
+        let project = get_string(&mut env, &project)?;
+        let kind = get_string(&mut env, &kind)?;
+        let dir = get_string(&mut env, &game_dir)?;
+        let game = get_string(&mut env, &game)?;
+        let loader = get_string(&mut env, &loader)?;
+        let value = crate::addons::install_project(client(), std::path::Path::new(&dir), &project, &kind, &game, &loader)?;
+        json(&value)
+    })();
+    finish(&mut env, result)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_reverfyx_wave_core_WaveCore_nativeZipInstall(
+    mut env: JNIEnv,
+    _this: JObject,
+    url: JString,
+    kind: JString,
+    game_dir: JString,
+    name: JString,
+) -> jstring {
+    let result = (|| {
+        let url = get_string(&mut env, &url)?;
+        let kind = get_string(&mut env, &kind)?;
+        let dir = get_string(&mut env, &game_dir)?;
+        let name = get_string(&mut env, &name)?;
+        let named = if name.trim().is_empty() { None } else { Some(name.as_str()) };
+        let value = crate::addons::install_zip(client(), std::path::Path::new(&dir), &url, &kind, named)?;
+        json(&value)
+    })();
+    finish(&mut env, result)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_reverfyx_wave_core_WaveCore_nativeModList(
+    mut env: JNIEnv,
+    _this: JObject,
+    kind: JString,
+    game_dir: JString,
+) -> jstring {
+    let result = (|| {
+        let kind = get_string(&mut env, &kind)?;
+        let dir = get_string(&mut env, &game_dir)?;
+        let files = crate::addons::list(std::path::Path::new(&dir), &kind)?;
+        json(&files)
+    })();
+    finish(&mut env, result)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_reverfyx_wave_core_WaveCore_nativeAddonDelete(
+    mut env: JNIEnv,
+    _this: JObject,
+    path: JString,
+) -> jstring {
+    let result = (|| {
+        let path = get_string(&mut env, &path)?;
+        crate::addons::delete(std::path::Path::new(&path))?;
+        Ok("ok".to_string())
+    })();
+    finish(&mut env, result)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_reverfyx_wave_core_WaveCore_nativeHttpGet(
+    mut env: JNIEnv,
+    _this: JObject,
+    url: JString,
+) -> jstring {
+    let result = (|| {
+        let url = get_string(&mut env, &url)?;
+        client().get_string(&url)
     })();
     finish(&mut env, result)
 }

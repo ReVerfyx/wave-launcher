@@ -6,13 +6,16 @@ import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.reverfyx.wave.core.Account
+import com.reverfyx.wave.core.AddonFile
 import com.reverfyx.wave.core.InstalledVersion
 import com.reverfyx.wave.core.LaunchInfo
+import com.reverfyx.wave.core.ModHit
 import com.reverfyx.wave.core.ProgressInfo
 import com.reverfyx.wave.core.Settings
 import com.reverfyx.wave.core.UiState
 import com.reverfyx.wave.core.VersionManifest
 import com.reverfyx.wave.core.WaveCore
+import com.reverfyx.wave.DownloadService
 import com.reverfyx.wave.data.Store
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -50,10 +53,31 @@ class WaveViewModel(app: Application) : AndroidViewModel(app) {
         getApplication<Application>().assets.open("runtime.json").bufferedReader().use { it.readText() }
     }.getOrElse { "{\"components\":[]}" }
 
+    private var lastNotify = 0L
+
+    private fun readable(bytes: Long): String = when {
+        bytes <= 0 -> ""
+        bytes >= 1L shl 30 -> String.format("%.1f ГБ", bytes.toDouble() / (1L shl 30))
+        bytes >= 1L shl 20 -> String.format("%.0f МБ", bytes.toDouble() / (1L shl 20))
+        else -> String.format("%.0f КБ", bytes.toDouble() / 1024.0)
+    }
+
     private fun progressSink(): WaveCore.Progress = object : WaveCore.Progress {
         override fun onProgress(stage: String, done: Long, total: Long) {
-            _state.update { it.copy(progress = ProgressInfo(stage, done, total), stage = stageLabel(stage)) }
+            val info = ProgressInfo(stage, done, total)
+            val label = stageLabel(stage)
+            _state.update { it.copy(progress = info, stage = label) }
+            val now = System.currentTimeMillis()
+            if (now - lastNotify > 700) {
+                lastNotify = now
+                val extra = if (total > 0) "${readable(done)} / ${readable(total)}" else readable(done)
+                DownloadService.update(getApplication(), "Wave", "$label · $extra", info.fraction)
+            }
         }
+    }
+
+    private fun applyMirror(settings: Settings) {
+        runCatching { WaveCore.nativeSetMirror(settings.downloadSource, settings.mirrorBase) }
     }
 
     private fun stageLabel(stage: String): String = when {
@@ -73,6 +97,7 @@ class WaveViewModel(app: Application) : AndroidViewModel(app) {
                 WaveCore.nativeInit(root())
                 val installed = InstalledVersion.parse(WaveCore.nativeInstalled())
                 val settings = store.settings() ?: Settings.parse(WaveCore.nativeDefaultSettings(totalRamMb()))
+                applyMirror(settings)
                 val accounts = store.accounts()
                 val selectedName = store.selectedAccount()
                 val account = accounts.firstOrNull { it.name == selectedName } ?: accounts.firstOrNull()
@@ -87,6 +112,8 @@ class WaveViewModel(app: Application) : AndroidViewModel(app) {
                         account = account,
                         selectedVersion = selected,
                         loading = false,
+                        firstRun = accounts.isEmpty(),
+                        fabricIds = installed.filter { it.type == "fabric" }.map { it.id },
                     )
                 }
                 if (account != null) store.selectAccount(account.name)
@@ -133,6 +160,7 @@ class WaveViewModel(app: Application) : AndroidViewModel(app) {
     fun updateSettings(settings: Settings) {
         store.saveSettings(settings)
         _state.update { it.copy(settings = settings) }
+        viewModelScope.launch(Dispatchers.IO) { applyMirror(settings) }
     }
 
     fun addAccount(name: String) {
@@ -168,10 +196,12 @@ class WaveViewModel(app: Application) : AndroidViewModel(app) {
         if (id.isBlank() || _state.value.busy) return
         viewModelScope.launch(Dispatchers.IO) {
             _state.update { it.copy(busy = true, progress = null, stage = "Подготовка") }
+            DownloadService.start(getApplication())
             runCatching {
                 WaveCore.nativeInstall(id, progressSink())
                 InstalledVersion.parse(WaveCore.nativeInstalled())
             }.onSuccess { installed ->
+                DownloadService.stop(getApplication())
                 store.selectVersion(id)
                 _state.update {
                     it.copy(
@@ -184,6 +214,7 @@ class WaveViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             }.onFailure { t ->
+                DownloadService.stop(getApplication())
                 _state.update { it.copy(busy = false, progress = null, stage = "", error = t.message ?: "Ошибка установки") }
             }
         }
@@ -206,6 +237,7 @@ class WaveViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.busy) return
         viewModelScope.launch(Dispatchers.IO) {
             _state.update { it.copy(busy = true, progress = null, stage = "Компоненты") }
+            DownloadService.start(getApplication())
             runCatching {
                 WaveCore.nativeInstallRuntime(
                     runtimeJson(),
@@ -214,8 +246,10 @@ class WaveViewModel(app: Application) : AndroidViewModel(app) {
                     progressSink(),
                 )
             }.onSuccess {
+                DownloadService.stop(getApplication())
                 _state.update { it.copy(busy = false, progress = null, stage = "", notice = "Компоненты готовы") }
             }.onFailure { t ->
+                DownloadService.stop(getApplication())
                 _state.update { it.copy(busy = false, progress = null, stage = "", error = t.message ?: "Ошибка загрузки компонентов") }
             }
         }
@@ -239,6 +273,7 @@ class WaveViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch(Dispatchers.IO) {
             _state.update { it.copy(busy = true, progress = null, stage = "Запуск") }
+            DownloadService.start(getApplication())
             runCatching {
                 val major = snapshot.installedVersion(id)?.javaMajor ?: 17
                 WaveCore.nativeInstallRuntime(runtimeJson(), major, snapshot.settings.renderer, progressSink())
@@ -253,6 +288,7 @@ class WaveViewModel(app: Application) : AndroidViewModel(app) {
                 store.selectVersion(id)
                 info
             }.onSuccess { info ->
+                DownloadService.stop(getApplication())
                 _state.update {
                     it.copy(
                         busy = false,
@@ -265,6 +301,7 @@ class WaveViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 startLogPolling(info.log)
             }.onFailure { t ->
+                DownloadService.stop(getApplication())
                 _state.update { it.copy(busy = false, progress = null, stage = "", error = t.message ?: "Ошибка запуска") }
             }
         }
@@ -314,6 +351,146 @@ class WaveViewModel(app: Application) : AndroidViewModel(app) {
             String(bytes, Charsets.UTF_8)
         }
     }.getOrDefault("")
+
+    fun gameDirectory(): String = File(root(), "game").path
+
+    fun skipOnboarding() {
+        _state.update { it.copy(firstRun = false) }
+    }
+
+    private fun currentLoader(): String =
+        if (_state.value.selectedVersion.startsWith("fabric-loader")) "fabric" else ""
+
+    fun addAccountAndPlay(name: String) {
+        if (name.isBlank()) return
+        addAccount(name)
+        _state.update { it.copy(firstRun = false, tab = 0) }
+    }
+
+    fun setAddonKind(kind: String) {
+        _state.update { it.copy(addonKind = kind, searchResults = emptyList(), searchQuery = "") }
+        refreshAddons(kind)
+    }
+
+    fun refreshAddons(kind: String = _state.value.addonKind) {
+        viewModelScope.launch(Dispatchers.IO) {
+            _state.update { it.copy(loadingAddons = true) }
+            runCatching { AddonFile.fromArray(WaveCore.nativeModList(kind, gameDirectory())) }
+                .onSuccess { files -> _state.update { it.copy(addons = files, loadingAddons = false) } }
+                .onFailure { t -> _state.update { it.copy(loadingAddons = false, error = t.message ?: "Не удалось прочитать папку") } }
+        }
+    }
+
+    fun searchAddons(query: String, kind: String = _state.value.addonKind) {
+        _state.update { it.copy(searchQuery = query, searching = true) }
+        viewModelScope.launch(Dispatchers.IO) {
+            val game = stripFabric(_state.value.selectedVersion)
+            val loader = if (kind == "mod") currentLoader() else ""
+            runCatching { ModHit.fromArray(WaveCore.nativeModSearch(query, kind, loader, game, 0, 30)) }
+                .onSuccess { hits -> _state.update { it.copy(searchResults = hits, searching = false) } }
+                .onFailure { t -> _state.update { it.copy(searching = false, error = "Поиск: ${t.message}") } }
+        }
+    }
+
+    private fun stripFabric(id: String): String {
+        if (!id.startsWith("fabric-loader-")) return id
+        return id.substringAfterLast('-')
+    }
+
+    fun installAddon(project: String) {
+        val state = _state.value
+        if (project.isBlank() || state.busy) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _state.update { it.copy(busy = true, installTarget = project, stage = "Установка") }
+            DownloadService.start(getApplication())
+            runCatching {
+                WaveCore.nativeModInstall(
+                    project,
+                    state.addonKind,
+                    gameDirectory(),
+                    stripFabric(state.selectedVersion),
+                    if (state.addonKind == "mod") currentLoader() else "",
+                )
+            }.onSuccess { raw ->
+                val name = runCatching { org.json.JSONObject(raw).optString("name") }.getOrDefault("")
+                DownloadService.stop(getApplication())
+                _state.update {
+                    it.copy(
+                        busy = false,
+                        installTarget = "",
+                        stage = "",
+                        notice = if (name.isBlank()) "Установлено" else "Установлено: $name",
+                    )
+                }
+                refreshAddons(state.addonKind)
+            }.onFailure { t ->
+                DownloadService.stop(getApplication())
+                _state.update { it.copy(busy = false, installTarget = "", stage = "", error = t.message ?: "Ошибка установки") }
+            }
+        }
+    }
+
+    fun installZip(url: String, kind: String, name: String = "") {
+        if (url.isBlank() || _state.value.busy) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _state.update { it.copy(busy = true, stage = "Загрузка файла") }
+            DownloadService.start(getApplication())
+            runCatching { WaveCore.nativeZipInstall(url, kind, gameDirectory(), name) }
+                .onSuccess {
+                    DownloadService.stop(getApplication())
+                    _state.update { it.copy(busy = false, stage = "", notice = "Файл добавлен") }
+                    refreshAddons(kind)
+                }
+                .onFailure { t ->
+                    DownloadService.stop(getApplication())
+                    _state.update { it.copy(busy = false, stage = "", error = t.message ?: "Ошибка загрузки") }
+                }
+        }
+    }
+
+    fun deleteAddon(path: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { WaveCore.nativeAddonDelete(path) }
+                .onSuccess {
+                    _state.update { it.copy(notice = "Удалено") }
+                    refreshAddons(_state.value.addonKind)
+                }
+                .onFailure { t -> _state.update { it.copy(error = t.message ?: "Ошибка удаления") } }
+        }
+    }
+
+    fun installFabric(game: String = _state.value.selectedVersion) {
+        if (game.isBlank() || _state.value.busy) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _state.update { it.copy(busy = true, stage = "Fabric", progress = null) }
+            DownloadService.start(getApplication())
+            runCatching {
+                if (!_state.value.isInstalled(game)) {
+                    WaveCore.nativeInstall(game, progressSink())
+                }
+                WaveCore.nativeFabricInstall(game)
+            }.onSuccess { raw ->
+                val id = runCatching { org.json.JSONObject(raw).optString("id") }.getOrDefault("")
+                val installed = InstalledVersion.parse(WaveCore.nativeInstalled())
+                if (id.isNotBlank()) store.selectVersion(id)
+                DownloadService.stop(getApplication())
+                _state.update {
+                    it.copy(
+                        busy = false,
+                        stage = "",
+                        progress = null,
+                        installed = installed,
+                        selectedVersion = id.ifBlank { it.selectedVersion },
+                        fabricIds = installed.filter { v -> v.type == "fabric" }.map { v -> v.id },
+                        notice = if (id.isBlank()) "Fabric установлен" else "Установлено: $id",
+                    )
+                }
+            }.onFailure { t ->
+                DownloadService.stop(getApplication())
+                _state.update { it.copy(busy = false, stage = "", progress = null, error = t.message ?: "Ошибка Fabric") }
+            }
+        }
+    }
 
     fun clearMessages() {
         _state.update { it.copy(error = null, notice = null) }

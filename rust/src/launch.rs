@@ -123,8 +123,7 @@ pub fn launch(
     if details.main_class.is_empty() {
         bail!("version {} is not installed", id);
     }
-    let client_jar = paths.versions().join(id).join(format!("{}.jar", id));
-    if !client_jar.exists() {
+    if installer::client_jar(paths, id).is_none() {
         bail!("client jar for {} is missing, reinstall the version", id);
     }
 
@@ -190,8 +189,29 @@ pub fn launch(
     for arg in settings.jvm_args.split_whitespace() {
         jvm.push(arg.to_string());
     }
+    let eco = settings.ram_mb <= 768;
     jvm.push(format!("-Xmx{}m", settings.ram_mb));
-    jvm.push(format!("-Xms{}m", settings.min_ram_mb));
+    jvm.push(format!("-Xms{}m", settings.min_ram_mb.min(settings.ram_mb / 2).max(128)));
+    jvm.push("-Xss1m".to_string());
+    if eco {
+        jvm.push("-XX:+UseSerialGC".to_string());
+        jvm.push("-XX:MaxMetaspaceSize=96m".to_string());
+        jvm.push("-XX:MaxDirectMemorySize=64m".to_string());
+        jvm.push("-XX:ReservedCodeCacheSize=48m".to_string());
+        jvm.push("-XX:TieredStopAtLevel=1".to_string());
+        jvm.push("-XX:+UseCompressedOops".to_string());
+        jvm.push("-XX:+UseCompressedClassPointers".to_string());
+        jvm.push("-Xverify:none".to_string());
+    } else {
+        jvm.push("-XX:+UseG1GC".to_string());
+        jvm.push("-XX:MaxGCPauseMillis=40".to_string());
+        jvm.push("-XX:MaxMetaspaceSize=160m".to_string());
+        jvm.push("-XX:MaxDirectMemorySize=192m".to_string());
+        jvm.push("-XX:ReservedCodeCacheSize=96m".to_string());
+    }
+    jvm.push("-XX:-UsePerfData".to_string());
+    jvm.push("-Dorg.lwjgl.util.Debug=false".to_string());
+    jvm.push("-Djava.awt.headless=false".to_string());
     jvm.push(format!("-Djava.library.path={}", lib_path(&rt, &natives)));
     jvm.push(format!("-Dminecraft.launcher.brand=Wave"));
     jvm.push(format!("-Dminecraft.launcher.version={}", crate::VERSION));

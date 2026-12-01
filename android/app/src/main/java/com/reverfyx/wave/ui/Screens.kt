@@ -1,5 +1,6 @@
 package com.reverfyx.wave.ui
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -21,22 +22,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,7 +44,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -56,7 +54,6 @@ import androidx.compose.ui.unit.sp
 import com.reverfyx.wave.WaveViewModel
 import com.reverfyx.wave.core.UiState
 import com.reverfyx.wave.core.VersionEntry
-import android.content.Intent
 
 @Composable
 fun VersionsScreen(state: UiState, vm: WaveViewModel) {
@@ -85,7 +82,7 @@ fun VersionsScreen(state: UiState, vm: WaveViewModel) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Версии", color = WaveText, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-                Text("${state.versions.size} версий из манифеста Mojang", color = WaveMuted, fontSize = 12.sp)
+                Text("${state.versions.size} версий · ${state.installed.size} установлено", color = WaveMuted, fontSize = 12.sp)
             }
             IconButton(onClick = { vm.refreshManifest(true) }) {
                 Icon(Icons.Filled.Refresh, contentDescription = "Обновить", tint = WaveMuted)
@@ -96,50 +93,48 @@ fun VersionsScreen(state: UiState, vm: WaveViewModel) {
             value = query,
             onValueChange = { query = it },
             singleLine = true,
-            placeholder = { Text("Поиск версии, например 1.21", color = WaveMuted) },
+            placeholder = { Text("Поиск версии", color = WaveMuted) },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = WaveMuted) },
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = WavePrimary.copy(alpha = 0.6f),
-                unfocusedBorderColor = Color.White.copy(alpha = 0.08f),
+                focusedBorderColor = WavePrimary.copy(alpha = 0.5f),
+                unfocusedBorderColor = Color.White.copy(alpha = 0.06f),
                 focusedContainerColor = WaveSurface.copy(alpha = 0.6f),
                 unfocusedContainerColor = WaveSurface.copy(alpha = 0.6f),
                 focusedTextColor = WaveText,
                 unfocusedTextColor = WaveText,
             ),
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            listOf("all" to "Все", "release" to "Релизы", "snapshot" to "Снапшоты", "installed" to "Установленные")
-                .forEach { (key, label) ->
-                    PillButton(label, filter == key) { filter = key }
-                }
+            listOf("all" to "Все", "release" to "Релизы", "snapshot" to "Снапшоты", "installed" to "Мои").forEach { (key, label) ->
+                PillButton(label, filter == key) { filter = key }
+            }
         }
-        Spacer(Modifier.height(12.dp))
-        if (list.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(if (state.manifestLoaded) "Ничего не найдено" else "Загружаю манифест…", color = WaveMuted)
+        Spacer(Modifier.height(10.dp))
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(list, key = { it.id }) { version ->
+                VersionRow(
+                    version = version,
+                    installed = state.isInstalled(version.id),
+                    selected = version.id == state.selectedVersion,
+                    fabric = state.fabricIds.contains(version.id),
+                    busy = state.busy,
+                    onSelect = { vm.selectVersion(version.id) },
+                    onInstall = { vm.install(version.id) },
+                    onPlay = {
+                        vm.selectVersion(version.id)
+                        vm.launch()
+                    },
+                    onFabric = { vm.installFabric(version.id) },
+                    onDelete = { vm.uninstall(version.id) },
+                )
             }
-        } else {
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(list, key = { it.id }) { version ->
-                    VersionRow(
-                        version = version,
-                        installed = state.isInstalled(version.id),
-                        selected = version.id == state.selectedVersion,
-                        busy = state.busy,
-                        onSelect = { vm.selectVersion(version.id) },
-                        onInstall = { vm.install(version.id) },
-                        onPlay = { vm.selectVersion(version.id); vm.launch() },
-                        onDelete = { vm.uninstall(version.id) },
-                    )
-                }
-                item { Spacer(Modifier.height(16.dp)) }
-            }
+            item { Spacer(Modifier.height(16.dp)) }
         }
     }
 }
@@ -149,10 +144,12 @@ private fun VersionRow(
     version: VersionEntry,
     installed: Boolean,
     selected: Boolean,
+    fabric: Boolean,
     busy: Boolean,
     onSelect: () -> Unit,
     onInstall: () -> Unit,
     onPlay: () -> Unit,
+    onFabric: () -> Unit,
     onDelete: () -> Unit,
 ) {
     Surface(
@@ -179,157 +176,41 @@ private fun VersionRow(
                         Spacer(Modifier.width(6.dp))
                         Icon(Icons.Filled.Check, contentDescription = null, tint = WavePrimary, modifier = Modifier.size(14.dp))
                     }
+                    if (fabric) {
+                        Spacer(Modifier.width(6.dp))
+                        TypeBadge("fabric", WaveViolet)
+                    }
                 }
                 Spacer(Modifier.height(3.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        version.releaseTime.take(10),
-                        color = WaveMuted,
-                        fontSize = 11.sp,
-                    )
+                    Text(version.releaseTime.take(10), color = WaveMuted, fontSize = 11.sp)
                     Spacer(Modifier.width(8.dp))
-                    TypeBadge(version.type, when (version.type) {
-                        "release" -> WavePrimary
-                        "snapshot" -> WaveAccent
-                        else -> WaveViolet
-                    })
+                    TypeBadge(
+                        version.type,
+                        when (version.type) {
+                            "release" -> WavePrimary
+                            "snapshot" -> WaveAccent
+                            else -> WaveViolet
+                        },
+                    )
                 }
             }
             if (installed) {
-                IconButton(onClick = onPlay) {
+                TextButton(onClick = onFabric, enabled = !busy) {
+                    Text("Fabric", color = WaveViolet, fontSize = 11.sp)
+                }
+                IconButton(onClick = onPlay, enabled = !busy) {
                     Icon(Icons.Filled.PlayArrow, contentDescription = "Играть", tint = WavePrimary)
                 }
-                IconButton(onClick = onDelete) {
+                IconButton(onClick = onDelete, enabled = !busy) {
                     Icon(Icons.Filled.Delete, contentDescription = "Удалить", tint = WaveMuted, modifier = Modifier.size(18.dp))
                 }
             } else {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = WaveSurfaceHi,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).clickable(enabled = !busy, onClick = onInstall),
-                ) {
-                    Text(
-                        "Скачать",
-                        color = if (busy) WaveMuted else WaveText,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                    )
+                TextButton(onClick = onInstall, enabled = !busy) {
+                    Text("Скачать", color = WavePrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
-    }
-}
-
-@Composable
-fun AccountScreen(state: UiState, vm: WaveViewModel) {
-    var name by rememberSaveable { mutableStateOf("") }
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .statusBarsPadding()
-            .padding(horizontal = 18.dp),
-    ) {
-        Spacer(Modifier.height(10.dp))
-        Text("Аккаунт", color = WaveText, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-        Text("Оффлайн-режим работает без интернета и без Microsoft", color = WaveMuted, fontSize = 12.sp)
-        Spacer(Modifier.height(16.dp))
-
-        GlassCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Avatar(state.account?.name ?: "?", 54.dp)
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(state.account?.name ?: "Нет аккаунта", color = WaveText, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        if (state.account != null) state.account.uuid else "Добавь ник ниже",
-                        color = WaveMuted,
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                TypeBadge("offline", WaveViolet)
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-        GlassCard {
-            SectionHeader("НОВЫЙ АККАУНТ")
-            Spacer(Modifier.height(10.dp))
-            OutlinedTextField(
-                value = name,
-                onValueChange = { if (it.length <= 16) name = it },
-                singleLine = true,
-                label = { Text("Никнейм") },
-                supportingText = { Text("3–16 символов: латиница, цифры, _", color = WaveMuted, fontSize = 11.sp) },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = WavePrimary,
-                    unfocusedBorderColor = Color.White.copy(alpha = 0.1f),
-                    focusedTextColor = WaveText,
-                    unfocusedTextColor = WaveText,
-                ),
-            )
-            Spacer(Modifier.height(12.dp))
-            GradientButton(
-                text = "Добавить аккаунт",
-                icon = Icons.Filled.Add,
-                enabled = name.trim().length in 3..16,
-                onClick = {
-                    vm.addAccount(name.trim())
-                    name = ""
-                },
-            )
-        }
-
-        Spacer(Modifier.height(18.dp))
-        SectionHeader("СОХРАНЁННЫЕ")
-        Spacer(Modifier.height(8.dp))
-        if (state.accounts.isEmpty()) {
-            EmptyHint("Аккаунтов пока нет")
-        } else {
-            state.accounts.forEach { account ->
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = if (account.name == state.account?.name) WavePrimary.copy(alpha = 0.08f) else WaveSurface.copy(alpha = 0.7f),
-                    border = androidx.compose.foundation.BorderStroke(
-                        1.dp,
-                        if (account.name == state.account?.name) WavePrimary.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.05f),
-                    ),
-                    modifier = Modifier.fillMaxWidth().clickable { vm.selectAccount(account.name) },
-                ) {
-                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Person, contentDescription = null, tint = WaveMuted, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(10.dp))
-                        Text(account.name, color = WaveText, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                        if (account.name == state.account?.name) {
-                            TypeBadge("активен", WavePrimary)
-                        }
-                        IconButton(onClick = { vm.removeAccount(account.name) }) {
-                            Icon(Icons.Filled.Delete, contentDescription = "Удалить", tint = WaveMuted, modifier = Modifier.size(18.dp))
-                        }
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-        GlassCard {
-            Text("О лицензии", color = WaveText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "Оффлайн-аккаунт не требует покупки игры и подходит для одиночной игры и серверов с offline-mode. " +
-                    "Для официальных серверов нужен вход Microsoft — он появится в следующих версиях.",
-                color = WaveMuted,
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
-            )
-        }
-        Spacer(Modifier.height(24.dp))
     }
 }
 

@@ -24,6 +24,8 @@ pub struct Component {
     #[serde(default)]
     pub url: String,
     #[serde(default)]
+    pub fallback: String,
+    #[serde(default)]
     pub sha1: Option<String>,
     #[serde(default)]
     pub size: Option<u64>,
@@ -169,9 +171,23 @@ fn install_component(
     };
     let archive = paths.runtime().join("downloads").join(format!("{}.{}", id, ext));
     let stage = format!("component:{}", id);
-    client.download(&component.url, &archive, component.sha1.as_deref(), component.size, &mut |d, t| {
-        progress(&stage, d, t)
-    })?;
+    let mut urls = vec![component.url.clone()];
+    if !component.fallback.is_empty() {
+        urls.push(component.fallback.clone());
+    }
+    let mut downloaded = Err(anyhow::anyhow!("no runtime url"));
+    for url in &urls {
+        match client.download(url, &archive, component.sha1.as_deref(), component.size, &mut |d, t| {
+            progress(&stage, d, t)
+        }) {
+            Ok(()) => {
+                downloaded = Ok(());
+                break;
+            }
+            Err(e) => downloaded = Err(e),
+        }
+    }
+    downloaded?;
     util::ensure_dir(&dest)?;
     let staging = paths.runtime().join(format!(".{}.tmp", id));
     if staging.exists() {

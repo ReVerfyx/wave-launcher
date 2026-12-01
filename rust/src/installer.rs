@@ -1,4 +1,4 @@
-use crate::http::Client;
+use crate::http::{Client, Job};
 use crate::manifest::VersionManifest;
 use crate::util;
 use crate::version::{self, Context, VersionDetails};
@@ -128,21 +128,29 @@ pub fn install(
         .iter()
         .filter(|lib| version::allowed(&lib.rules, &ctx))
         .collect();
-    let total = libs.len() as u64;
-    let mut index = 0u64;
+    let mut jobs: Vec<Job> = Vec::new();
     for lib in libs {
         if let Some(classifier) = lib.native_classifier("linux") {
             natives.push(classifier);
         }
         if let Some(artifact) = lib.artifact() {
             let dest = paths.libraries().join(artifact.file_path(&lib.name));
-            client.download(&artifact.url, &dest, artifact.sha1.as_deref(), artifact.size, &mut |d, t| {
-                progress("libraries", d, t)
-            })?;
+            jobs.push(Job {
+                url: artifact.url.clone(),
+                dest,
+                sha1: artifact.sha1.clone(),
+                size: artifact.size,
+            });
         }
-        index += 1;
-        progress("libraries", index, total);
     }
+    if !jobs.is_empty() {
+        progress("libraries", 0, jobs.len() as u64);
+    }
+    let total_jobs = jobs.len();
+    client.parallel(jobs, 6, &mut |d, t| {
+        let scaled = if t > 0 { (d as f64 / t as f64 * total_jobs as f64) as u64 } else { 0 };
+        progress("libraries", scaled.min(total_jobs as u64), total_jobs as u64);
+    })?;
     if !natives.is_empty() {
         util::write_json(&version_dir.join("natives.json"), &natives)?;
     }
@@ -177,7 +185,7 @@ fn install_assets(
 ) -> Result<()> {
     let index: AssetIndex = util::read_json(index_path).context("reading asset index")?;
     let total = index.objects.len() as u64;
-    let mut done = 0u64;
+    let mut jobs = Vec::with_capacity(index.objects.len());
     for object in index.objects.values() {
         if object.hash.len() < 2 {
             continue;
@@ -188,18 +196,19 @@ fn install_assets(
             .join(&object.hash[0..2])
             .join(&object.hash);
         let size = if object.size > 0 { Some(object.size) } else { None };
-        client.download(
-            &format!("https://resources.download.minecraft.net/{}/{}", &object.hash[0..2], object.hash),
-            &dest,
-            Some(&object.hash),
+        jobs.push(Job {
+            url: format!("https://resources.download.minecraft.net/{}/{}", &object.hash[0..2], object.hash),
+            dest,
+            sha1: Some(object.hash.clone()),
             size,
-            &mut |_, _| {},
-        )?;
-        done += 1;
-        if done % 25 == 0 || done == total {
-            progress("assets", done, total);
-        }
+        });
     }
+    let assets_len = jobs.len() as u64;
+    client.parallel(jobs, 10, &mut |d, t| {
+        let scaled = if t > 0 { (d as f64 / t as f64 * assets_len as f64) as u64 } else { 0 };
+        progress("assets", scaled.min(assets_len).max(0), total);
+    })?;
+    progress("assets", total, total);
     Ok(())
 }
 
@@ -228,6 +237,26 @@ pub fn uninstall(paths: &Paths, id: &str) -> Result<()> {
         std::fs::remove_dir_all(dir)?;
     }
     Ok(())
+}
+
+pub fn client_jar(paths: &Paths, id: &str) -> Option<PathBuf> {
+    let mut current = id.to_string();
+    for _ in 0..4 {
+        let candidate = paths.versions().join(&current).join(format!("{}.jar", current));
+        if candidate.exists() {
+            return Some(candidate);
+        }
+        let json_path = paths.versions().join(&current).join(format!("{}.json", current));
+        let details: VersionDetails = match util::read_json(&json_path) {
+            Ok(value) => value,
+            Err(_) => return None,
+        };
+        match details.inherits_from {
+            Some(parent) if !parent.is_empty() => current = parent,
+            _ => return None,
+        }
+    }
+    None
 }
 
 pub fn classpath(
@@ -262,8 +291,7 @@ pub fn classpath(
             push(paths.libraries().join(artifact.file_path(&lib.name)), &mut seen, &mut result);
         }
     }
-    let client_jar = paths.versions().join(&details.id).join(format!("{}.jar", details.id));
-    if client_jar.exists() {
+    if let Some(client_jar) = client_jar(paths, &details.id) {
         push(client_jar, &mut seen, &mut result);
     }
     result
