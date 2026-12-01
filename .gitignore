@@ -19,3 +19,8 @@ android/captures/
 .DS_Store
 *.log
 .gradle/
+
+# local signing material
+*.jks
+*.keystore
+*.b64
