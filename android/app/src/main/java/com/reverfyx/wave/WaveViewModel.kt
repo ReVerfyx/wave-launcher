@@ -240,6 +240,8 @@ class WaveViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             _state.update { it.copy(busy = true, progress = null, stage = "Запуск") }
             runCatching {
+                val major = snapshot.installedVersion(id)?.javaMajor ?: 17
+                WaveCore.nativeInstallRuntime(runtimeJson(), major, snapshot.settings.renderer, progressSink())
                 val info = LaunchInfo.parse(
                     WaveCore.nativeLaunch(
                         id,
