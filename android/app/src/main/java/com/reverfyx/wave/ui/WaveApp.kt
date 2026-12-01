@@ -200,7 +200,7 @@ fun MainMenu(state: UiState, vm: WaveViewModel) {
             }
         }
         Text(
-            "0.3.3",
+            "0.3.4",
             color = Color(0xFF6E6E6E),
             fontSize = 10.sp,
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 16.dp),
