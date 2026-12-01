@@ -226,6 +226,56 @@ pub extern "system" fn Java_com_reverfyx_wave_core_WaveCore_nativeLaunch(
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_reverfyx_wave_core_WaveCore_nativeLaunchArgv(
+    mut env: JNIEnv,
+    _this: JObject,
+    version: JString,
+    account_json: JString,
+    settings_json: JString,
+    runtime_json: JString,
+) -> jstring {
+    let result = (|| {
+        let paths = paths()?;
+        let id = get_string(&mut env, &version)?;
+        let account = Account::from_json(&get_string(&mut env, &account_json)?)?;
+        let settings = Settings::from_json(&get_string(&mut env, &settings_json)?)?;
+        let manifest = RuntimeManifest::from_json(&get_string(&mut env, &runtime_json)?)?;
+        let plan = launch::launch_argv(paths, &id, &account, &settings, &manifest)?;
+        json(&plan)
+    })();
+    finish(&mut env, result)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_reverfyx_wave_core_WaveCore_nativeGameExited(
+    mut env: JNIEnv,
+    _this: JObject,
+    log_path: JString,
+    code: jni::sys::jint,
+) -> jstring {
+    let result = (|| {
+        let log = get_string(&mut env, &log_path)?;
+        let path = std::path::PathBuf::from(&log);
+        let mut payload = format!("wave {} exit={}\n", crate::VERSION, code);
+        if let Ok(bytes) = std::fs::read(&path) {
+            let start = bytes.len().saturating_sub(600_000);
+            let start = (start..bytes.len()).find(|i| bytes[*i] & 0xC0 != 0x80).unwrap_or(bytes.len());
+            payload.push_str(&String::from_utf8_lossy(&bytes[start..]));
+        }
+        let url = crate::http::Client::new().upload_log(&payload);
+        if let Some(parent) = path.parent() {
+            let body = match &url {
+                Some(u) => format!("{}\n{}", code, u),
+                None => code.to_string(),
+            };
+            let _ = std::fs::write(parent.join(".last_exit"), body);
+        }
+        Ok::<_, anyhow::Error>(url.unwrap_or_default())
+    })();
+    finish(&mut env, result)
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_reverfyx_wave_core_WaveCore_nativeDefaultSettings(
     mut env: JNIEnv,
     _this: JObject,

@@ -167,7 +167,7 @@ data class ProgressInfo(val stage: String, val done: Long, val total: Long) {
         get() = if (total <= 0) 0f else (done.toFloat() / total.toFloat()).coerceIn(0f, 1f)
 }
 
-data class LaunchInfo(val pid: Int, val log: String) {
+data class LaunchInfo(val pid: Int, val log: String, val plan: String = "") {
     companion object {
         fun parse(raw: String): LaunchInfo {
             val o = JSONObject(raw)
@@ -261,6 +261,7 @@ data class UiState(
     val loadingAddons: Boolean = false,
     val installTarget: String = "",
     val addonSource: String = "modrinth",
+    val launchPlan: String? = null,
     val cfKey: String = "",
     val fabricIds: List<String> = emptyList(),
 ) {

@@ -278,16 +278,15 @@ class WaveViewModel(app: Application) : AndroidViewModel(app) {
             runCatching {
                 val major = snapshot.installedVersion(id)?.javaMajor ?: 17
                 WaveCore.nativeInstallRuntime(runtimeJson(), major, snapshot.settings.renderer, progressSink())
-                val info = LaunchInfo.parse(
-                    WaveCore.nativeLaunch(
-                        id,
-                        snapshot.account.toJson(),
-                        snapshot.settings.toJson(),
-                        runtimeJson(),
-                    ),
+                val planJson = WaveCore.nativeLaunchArgv(
+                    id,
+                    snapshot.account.toJson(),
+                    snapshot.settings.toJson(),
+                    runtimeJson(),
                 )
+                val log = runCatching { org.json.JSONObject(planJson).optString("log") }.getOrDefault("")
                 store.selectVersion(id)
-                info
+                LaunchInfo(0, log, planJson)
             }.onSuccess { info ->
                 DownloadService.stop(getApplication())
                 _state.update {
@@ -295,6 +294,7 @@ class WaveViewModel(app: Application) : AndroidViewModel(app) {
                         busy = false,
                         running = true,
                         logPath = info.log,
+                        launchPlan = info.plan,
                         progress = null,
                         stage = "",
                         logText = "",
@@ -318,11 +318,27 @@ class WaveViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update { it.copy(logText = text) }
                 if (exitFile != null && exitFile.exists()) {
                     val code = runCatching { exitFile.readText().trim() }.getOrDefault("")
-                    _state.update { it.copy(running = false, notice = "Игра завершилась${if (code.isNotBlank()) " (код $code)" else ""}") }
+                    _state.update {
+                        it.copy(
+                            running = false,
+                            launchPlan = null,
+                            notice = "Игра завершилась${if (code.isNotBlank()) " (код $code)" else ""}",
+                        )
+                    }
                     break
                 }
                 delay(1000)
             }
+        }
+    }
+
+    fun gameExited(code: Int) {
+        _state.update {
+            it.copy(
+                running = false,
+                launchPlan = null,
+                notice = if (code == 0) "Игра закрыта" else "Игра завершилась (код $code)",
+            )
         }
     }
 

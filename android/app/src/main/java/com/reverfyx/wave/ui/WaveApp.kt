@@ -83,6 +83,10 @@ fun WaveApp(vm: WaveViewModel) {
         BackHandler(enabled = state.showConsole || state.tab != 0) {
             if (state.showConsole) vm.setConsole(false) else vm.openTab(0)
         }
+        if (state.running) {
+            GameScreen(state, vm)
+            return@WaveTheme
+        }
         if (state.showConsole) {
             ConsoleScreen(state, onBack = { vm.setConsole(false) }, onRefresh = vm::refreshLog)
             return@WaveTheme
@@ -200,7 +204,7 @@ fun MainMenu(state: UiState, vm: WaveViewModel) {
             }
         }
         Text(
-            "0.3.4",
+            "0.4.0",
             color = Color(0xFF6E6E6E),
             fontSize = 10.sp,
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 16.dp),

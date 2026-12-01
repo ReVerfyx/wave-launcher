@@ -17,6 +17,8 @@ object WaveCore {
     external fun nativeUninstall(version: String): String
     external fun nativeInstallRuntime(manifestJson: String, javaMajor: Int, renderer: String, progress: Progress): String
     external fun nativeLaunch(version: String, accountJson: String, settingsJson: String, runtimeJson: String): String
+    external fun nativeLaunchArgv(version: String, accountJson: String, settingsJson: String, runtimeJson: String): String
+    external fun nativeGameExited(logPath: String, code: Int): String
     external fun nativeDefaultSettings(ramMb: Int): String
     external fun nativeOfflineAccount(name: String): String
     external fun nativeFabricInstall(game: String): String

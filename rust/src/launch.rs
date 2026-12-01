@@ -111,13 +111,13 @@ fn renderer_env(renderer: &str, envs: &mut Vec<(String, String)>) {
     }
 }
 
-pub fn launch(
+fn build(
     paths: &Paths,
     id: &str,
     account: &Account,
     settings: &Settings,
     manifest: &RuntimeManifest,
-) -> Result<LaunchResult> {
+) -> Result<(Command, PathBuf)> {
     paths.ensure()?;
     let details = version::load_chain(&paths.root, id)?;
     if details.main_class.is_empty() {
@@ -228,6 +228,17 @@ pub fn launch(
     jvm.push(format!("-Dminecraft.launcher.brand=Wave"));
     jvm.push(format!("-Dminecraft.launcher.version={}", crate::VERSION));
     jvm.push("-Dfile.encoding=UTF-8".to_string());
+    jvm.push(format!("-Djava.home={}", rt.jre_dir.display()));
+    jvm.push(format!("-Djava.io.tmpdir={}", tmp_dir.display()));
+    jvm.push("-Dos.name=Linux".to_string());
+    jvm.push("-Dos.version=Android".to_string());
+    jvm.push(format!("-Dglfwstub.windowWidth={}", settings.width));
+    jvm.push(format!("-Dglfwstub.windowHeight={}", settings.height));
+    jvm.push("-Dglfwstub.initEgl=false".to_string());
+    jvm.push("-Dorg.lwjgl.vulkan.libname=libvulkan.so".to_string());
+    jvm.push(format!("-Djna.boot.library.path={}", natives.display()));
+    jvm.push("-Dlog4j2.formatMsgNoLookups=true".to_string());
+    jvm.push("-Djdk.lang.Process.launchMechanism=FORK".to_string());
     jvm.push("-Dfml.ignoreInvalidMinecraftCertificates=true".to_string());
     jvm.push("-Dfml.ignorePatchDiscrepancies=true".to_string());
     jvm.push(format!("-Dorg.lwjgl.system.SharedLibraryExtractPath={}", natives.display()));
@@ -282,21 +293,34 @@ pub fn launch(
         command.env(key, value);
     }
 
+    Ok((command, log_path))
+}
+
+pub fn launch(
+    paths: &Paths,
+    id: &str,
+    account: &Account,
+    settings: &Settings,
+    manifest: &RuntimeManifest,
+) -> Result<LaunchResult> {
+    let (mut command, log_path) = build(paths, id, account, settings, manifest)?;
     let exit_file = paths.logs().join(".last_exit");
     let _ = std::fs::remove_file(&exit_file);
     let spawn = command.spawn();
     let mut child = match spawn {
         Ok(child) => child,
         Err(err) if err.kind() == std::io::ErrorKind::PermissionDenied => {
-            if let Some(home) = rt.java_bin.parent().and_then(|p| p.parent()) {
+            let java = command.get_program().to_string_lossy().to_string();
+            let java_path = std::path::PathBuf::from(&java);
+            if let Some(home) = java_path.parent().and_then(|p| p.parent()) {
                 chmod_tree(home);
             }
-            make_exec(&rt.java_bin);
+            make_exec(&java_path);
             command
                 .spawn()
-                .with_context(|| format!("cannot start {}: {}", rt.java_bin.display(), describe_exec(&rt.java_bin)))?
+                .with_context(|| format!("cannot start {}: {}", java, describe_exec(&java_path)))?
         }
-        Err(err) => return Err(err).with_context(|| format!("cannot start {}", rt.java_bin.display())),
+        Err(err) => return Err(err).with_context(|| format!("cannot start {}", command.get_program().to_string_lossy())),
     };
     let pid = child.id();
     let report_log = log_path.clone();
@@ -318,6 +342,41 @@ pub fn launch(
     Ok(LaunchResult { pid, log: log_path.display().to_string() })
 }
 
+pub fn launch_argv(
+    paths: &Paths,
+    id: &str,
+    account: &Account,
+    settings: &Settings,
+    manifest: &RuntimeManifest,
+) -> Result<Value> {
+    let (command, log_path) = build(paths, id, account, settings, manifest)?;
+    let java = command.get_program().to_string_lossy().to_string();
+    let mut args = vec!["java".to_string()];
+    args.extend(command.get_args().map(|a| a.to_string_lossy().to_string()));
+    let mut env = serde_json::Map::new();
+    for (key, value) in command.get_envs() {
+        env.insert(
+            key.to_string_lossy().to_string(),
+            Value::String(value.map(|v| v.to_string_lossy().to_string()).unwrap_or_default()),
+        );
+    }
+    let jre = std::path::PathBuf::from(&java)
+        .parent()
+        .and_then(|p| p.parent())
+        .map(|p| p.display().to_string())
+        .unwrap_or_default();
+    Ok(serde_json::json!({
+        "args": args,
+        "env": env,
+        "log": log_path.display().to_string(),
+        "jre": jre,
+        "java": java,
+        "natives": paths.natives(id).display().to_string(),
+        "game": paths.game_dir().display().to_string(),
+        "width": settings.width,
+        "height": settings.height,
+    }))
+}
 
 fn make_exec(path: &std::path::Path) {
     #[cfg(unix)]
