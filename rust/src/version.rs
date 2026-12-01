@@ -71,6 +71,8 @@ pub struct Downloads {
 pub struct Library {
     pub name: String,
     #[serde(default)]
+    pub url: Option<String>,
+    #[serde(default)]
     pub downloads: Downloads,
     #[serde(default)]
     pub natives: HashMap<String, String>,
@@ -204,6 +206,21 @@ impl Artifact {
 impl Library {
     pub fn artifact(&self) -> Option<&Artifact> {
         self.downloads.artifact.as_ref().filter(|a| !a.url.is_empty())
+    }
+
+    pub fn resolved_artifact(&self) -> Option<Artifact> {
+        if let Some(artifact) = self.artifact() {
+            return Some(artifact.clone());
+        }
+        let base = self.url.as_deref().filter(|u| !u.is_empty())?;
+        let path = maven_path(&self.name);
+        let base = if base.ends_with('/') { base.to_string() } else { format!("{}/", base) };
+        Some(Artifact {
+            path: Some(path.clone()),
+            sha1: None,
+            size: None,
+            url: format!("{}{}", base, path),
+        })
     }
 
     pub fn native_classifier(&self, os_name: &str) -> Option<String> {

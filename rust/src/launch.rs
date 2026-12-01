@@ -303,9 +303,10 @@ pub fn launch(
     std::thread::spawn(move || {
         let code = child.wait().map(|s| s.code().unwrap_or(-1)).unwrap_or(-1);
         let mut payload = format!("wave {} exit={}\n", crate::VERSION, code);
-        if let Ok(text) = std::fs::read_to_string(&report_log) {
-            let tail = if text.len() > 600_000 { &text[text.len() - 600_000..] } else { &text[..] };
-            payload.push_str(tail);
+        if let Ok(bytes) = std::fs::read(&report_log) {
+            let start = bytes.len().saturating_sub(600_000);
+            let start = (start..bytes.len()).find(|i| bytes[*i] & 0xC0 != 0x80).unwrap_or(bytes.len());
+            payload.push_str(&String::from_utf8_lossy(&bytes[start..]));
         }
         let url = crate::http::Client::new().upload_log(&payload);
         let body = match url {

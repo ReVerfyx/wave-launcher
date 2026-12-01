@@ -194,18 +194,6 @@ fun SettingsScreen(
                 fontSize = 11.sp,
                 lineHeight = 16.sp,
             )
-            Spacer(Modifier.height(8.dp))
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                PillButton("Авто", settings.javaMajorOverride == null) { update { it.copy(javaMajorOverride = null) } }
-                listOf(8, 17, 21).forEach { major ->
-                    PillButton("Java $major", settings.javaMajorOverride == major) {
-                        update { it.copy(javaMajorOverride = major) }
-                    }
-                }
-            }
             Spacer(Modifier.height(14.dp))
             OutlinedTextField(
                 value = jvmArgs,

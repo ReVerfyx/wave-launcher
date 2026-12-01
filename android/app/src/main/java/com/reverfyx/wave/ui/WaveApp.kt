@@ -6,6 +6,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +31,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -282,22 +286,57 @@ fun VersionPickerSheet(
     onSelect: (String) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var search by remember { mutableStateOf("") }
+    var releasesOnly by remember { mutableStateOf(false) }
+    LaunchedEffect(state.versions.isEmpty()) {
+        if (state.versions.isEmpty() && !state.manifestLoaded) onRefresh()
+    }
+    val filtered = remember(state.versions, search, releasesOnly) {
+        state.versions.filter { v ->
+            (search.isBlank() || v.id.contains(search.trim(), true)) &&
+                (!releasesOnly || v.type == "release")
+        }
+    }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = Color(0xFF2B2B2B)) {
         Column(Modifier.padding(horizontal = 18.dp)) {
             Text("Выбор версии", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                placeholder = { Text("Поиск: 1.12.2, 1.21, fabric…", color = WaveMuted, fontSize = 13.sp) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = WavePrimary,
+                    unfocusedBorderColor = Color(0xFF3A3A3A),
+                    cursorColor = WavePrimary,
+                ),
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PillButton("Все", !releasesOnly) { releasesOnly = false }
+                PillButton("Релизы", releasesOnly) { releasesOnly = true }
+                Text(
+                    "${filtered.size} шт.",
+                    color = WaveMuted,
+                    fontSize = 11.sp,
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                )
+            }
+            Spacer(Modifier.height(6.dp))
             if (state.versions.isEmpty()) {
                 Text(
-                    if (state.manifestLoaded) "Список пуст" else "Список версий ещё не загружен",
+                    if (state.manifestLoaded) "Список пуст" else "Загружаю список версий…",
                     color = WaveMuted,
                     fontSize = 13.sp,
                 )
                 TextButton(onClick = onRefresh) { Text("Обновить", color = WavePrimary) }
-                Spacer(Modifier.height(8.dp))
             }
-            androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().height(520.dp)) {
-                items(state.versions.take(120).size) { index ->
-                    val version = state.versions[index]
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().height(480.dp)) {
+                items(filtered.size) { index ->
+                    val version = filtered[index]
                     val active = version.id == state.selectedVersion
                     Row(
                         Modifier

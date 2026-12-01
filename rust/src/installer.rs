@@ -133,7 +133,7 @@ pub fn install(
         if let Some(classifier) = lib.native_classifier("linux") {
             natives.push(classifier);
         }
-        if let Some(artifact) = lib.artifact() {
+        if let Some(artifact) = lib.resolved_artifact() {
             let dest = paths.libraries().join(artifact.file_path(&lib.name));
             jobs.push(Job {
                 url: artifact.url.clone(),
@@ -287,7 +287,7 @@ pub fn classpath(
         if replaces.iter().any(|prefix| lib.name.starts_with(prefix.as_str())) {
             continue;
         }
-        if let Some(artifact) = lib.artifact() {
+        if let Some(artifact) = lib.resolved_artifact() {
             push(paths.libraries().join(artifact.file_path(&lib.name)), &mut seen, &mut result);
         }
     }
