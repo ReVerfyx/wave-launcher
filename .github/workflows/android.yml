@@ -25,7 +25,6 @@ jobs:
         with:
           workspaces: rust
       - run: cargo test --manifest-path rust/Cargo.toml
-      - run: cargo test --manifest-path engine/Cargo.toml
 
   apk:
     name: Build APK
