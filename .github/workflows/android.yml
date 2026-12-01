@@ -53,9 +53,11 @@ jobs:
         run: cargo install cargo-ndk --locked
 
       - name: Build Rust core
+        working-directory: rust
         run: |
-          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/26.1.10909125" >> "$GITHUB_ENV"
-          cargo ndk -t arm64-v8a -o android/app/src/main/jniLibs build --release --manifest-path rust/Cargo.toml
+          export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/26.1.10909125"
+          echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME" >> "$GITHUB_ENV"
+          cargo ndk -t arm64-v8a -o ../android/app/src/main/jniLibs build --release
 
       - uses: gradle/actions/setup-gradle@v4
         with:
