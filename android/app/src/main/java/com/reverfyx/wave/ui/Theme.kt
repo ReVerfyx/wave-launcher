@@ -41,20 +41,20 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 
-val WaveBg = Color(0xFF05070D)
-val WaveDeep = Color(0xFF02040A)
-val WaveSurface = Color(0xFF0D1422)
-val WaveSurfaceHi = Color(0xFF141D2E)
-val WavePrimary = Color(0xFF35E0C0)
-val WaveAccent = Color(0xFF5B8CFF)
-val WaveViolet = Color(0xFF8A6BFF)
-val WaveText = Color(0xFFEAF1FB)
-val WaveMuted = Color(0xFF8FA0B8)
-val WaveDanger = Color(0xFFFF6B7A)
+val WaveBg = Color(0xFF1E1E1E)
+val WaveDeep = Color(0xFF121212)
+val WaveSurface = Color(0xFF2B2B2B)
+val WaveSurfaceHi = Color(0xFF3A3A3A)
+val WavePrimary = Color(0xFF5BBE4C)
+val WaveAccent = Color(0xFF9FB4C9)
+val WaveViolet = Color(0xFFB48CFF)
+val WaveText = Color(0xFFFFFFFF)
+val WaveMuted = Color(0xFFA6A6A6)
+val WaveDanger = Color(0xFFFF5B5B)
 
 private val WaveColors = darkColorScheme(
     primary = WavePrimary,
-    onPrimary = Color(0xFF04120F),
+    onPrimary = Color(0xFF0B1407),
     secondary = WaveAccent,
     onSecondary = Color.White,
     tertiary = WaveViolet,
@@ -80,9 +80,9 @@ fun GlassCard(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = WaveSurface.copy(alpha = 0.82f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)),
+        shape = RoundedCornerShape(10.dp),
+        color = WaveSurface.copy(alpha = 0.96f),
+        border = BorderStroke(2.dp, Color(0xFF151515)),
     ) {
         Column(Modifier.padding(padding), content = content)
     }
@@ -141,8 +141,8 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun TypeBadge(text: String, color: Color = WavePrimary) {
     Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = color.copy(alpha = 0.14f),
+        shape = RoundedCornerShape(4.dp),
+        color = color.copy(alpha = 0.18f),
     ) {
         Text(
             text.uppercase(),
@@ -200,14 +200,14 @@ fun EmptyHint(text: String) {
 @Composable
 fun PillButton(text: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
-        shape = RoundedCornerShape(50),
-        color = if (selected) WavePrimary.copy(alpha = 0.16f) else WaveSurfaceHi,
-        border = BorderStroke(1.dp, if (selected) WavePrimary.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.05f)),
+        shape = RoundedCornerShape(6.dp),
+        color = if (selected) WavePrimary else WaveSurfaceHi,
+        border = BorderStroke(2.dp, if (selected) Color(0xFF2F6B24) else Color(0xFF151515)),
         modifier = Modifier.clickable(onClick = onClick),
     ) {
         Text(
             text,
-            color = if (selected) WavePrimary else WaveMuted,
+            color = if (selected) Color(0xFF0C1507) else WaveText,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -235,40 +235,11 @@ fun KeyValueRow(title: String, subtitle: String? = null, value: String? = null) 
 
 @Composable
 fun WaveBackground(content: @Composable () -> Unit) {
-    val transition = rememberInfiniteTransition(label = "bg")
-    val shift by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(9000), RepeatMode.Reverse),
-        label = "shift",
-    )
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF0B1B2B), WaveBg, WaveDeep))),
+            .background(Brush.verticalGradient(listOf(Color(0xFF3A3A3A), Color(0xFF232323), Color(0xFF161616)))),
     ) {
-        Box(
-            Modifier
-                .size(560.dp)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(WavePrimary.copy(alpha = 0.11f + 0.05f * shift), Color.Transparent),
-                        center = androidx.compose.ui.geometry.Offset(120f + 80f * shift, 40f),
-                        radius = 760f,
-                    ),
-                ),
-        )
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(WaveAccent.copy(alpha = 0.10f), Color.Transparent),
-                        center = androidx.compose.ui.geometry.Offset(900f, 1500f),
-                        radius = 900f,
-                    ),
-                ),
-        )
         content()
     }
 }

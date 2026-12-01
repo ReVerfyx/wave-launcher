@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
@@ -49,7 +50,12 @@ import com.reverfyx.wave.core.Settings
 import com.reverfyx.wave.core.UiState
 
 @Composable
-fun SettingsScreen(state: UiState, vm: WaveViewModel, onOpenConsole: () -> Unit) {
+fun SettingsScreen(
+    state: UiState,
+    vm: WaveViewModel,
+    onOpenConsole: () -> Unit,
+    onBack: () -> Unit,
+) {
     val settings = state.settings
     var jvmArgs by remember(settings.jvmArgs) { mutableStateOf(settings.jvmArgs) }
     var runtimeUrl by remember(settings.runtimeManifestUrl) { mutableStateOf(settings.runtimeManifestUrl.orEmpty()) }
@@ -66,8 +72,15 @@ fun SettingsScreen(state: UiState, vm: WaveViewModel, onOpenConsole: () -> Unit)
             .padding(horizontal = 18.dp),
     ) {
         Spacer(Modifier.height(10.dp))
-        Text("Настройки", color = WaveText, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-        Text("Память, рендер, Java и компоненты", color = WaveMuted, fontSize = 12.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(androidx.compose.material.icons.Icons.Filled.ArrowBack, contentDescription = "Назад", tint = WaveText)
+            }
+            Column {
+                Text("Настройки", color = WaveText, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Память, рендер, Java и загрузки", color = WaveMuted, fontSize = 12.sp)
+            }
+        }
         Spacer(Modifier.height(16.dp))
 
         GlassCard {

@@ -43,7 +43,7 @@ import com.reverfyx.wave.core.Account
 import com.reverfyx.wave.core.UiState
 
 @Composable
-fun AccountsScreen(state: UiState, vm: WaveViewModel) {
+fun AccountsScreen(state: UiState, vm: WaveViewModel, onBack: () -> Unit) {
     var name by remember { mutableStateOf("") }
     Column(
         Modifier
@@ -52,8 +52,15 @@ fun AccountsScreen(state: UiState, vm: WaveViewModel) {
             .padding(horizontal = 18.dp),
     ) {
         Spacer(Modifier.height(10.dp))
-        Text("Аккаунт", color = WaveText, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-        Text("Оффлайн-профили для игры", color = WaveMuted, fontSize = 12.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.IconButton(onClick = onBack) {
+                Icon(androidx.compose.material.icons.Icons.Filled.ArrowBack, contentDescription = "Назад", tint = WaveText)
+            }
+            Column {
+                Text("Профиль", color = WaveText, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Оффлайн-аккаунты", color = WaveMuted, fontSize = 12.sp)
+            }
+        }
         Spacer(Modifier.height(16.dp))
         GlassCard {
             Text("Новый профиль", color = WaveText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)

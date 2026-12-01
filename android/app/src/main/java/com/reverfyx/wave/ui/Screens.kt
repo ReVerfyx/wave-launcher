@@ -56,7 +56,7 @@ import com.reverfyx.wave.core.UiState
 import com.reverfyx.wave.core.VersionEntry
 
 @Composable
-fun VersionsScreen(state: UiState, vm: WaveViewModel) {
+fun VersionsScreen(state: UiState, vm: WaveViewModel, onBack: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("all") }
     val list = remember(state.versions, query, filter, state.installed) {
@@ -80,6 +80,9 @@ fun VersionsScreen(state: UiState, vm: WaveViewModel) {
     ) {
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Filled.ArrowBack, contentDescription = "Назад", tint = WaveText)
+            }
             Column(Modifier.weight(1f)) {
                 Text("Версии", color = WaveText, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
                 Text("${state.versions.size} версий · ${state.installed.size} установлено", color = WaveMuted, fontSize = 12.sp)

@@ -65,7 +65,7 @@ private val kinds = listOf(
 )
 
 @Composable
-fun ModsScreen(state: UiState, vm: WaveViewModel) {
+fun ModsScreen(state: UiState, vm: WaveViewModel, onBack: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var zipDialog by remember { mutableStateOf(false) }
     val fabric = state.selectedVersion.startsWith("fabric-loader")
@@ -86,6 +86,9 @@ fun ModsScreen(state: UiState, vm: WaveViewModel) {
     ) {
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(androidx.compose.material.icons.Icons.Filled.ArrowBack, contentDescription = "Назад", tint = WaveText)
+            }
             Column(Modifier.weight(1f)) {
                 Text("Моды", color = WaveText, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Modrinth · моды, шейдеры, текстуры", color = WaveMuted, fontSize = 12.sp)
