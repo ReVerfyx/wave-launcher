@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -17,6 +18,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -226,14 +228,45 @@ fun KeyValueRow(title: String, subtitle: String? = null, value: String? = null) 
     }
 }
 
-/** Reserved for future scroll-linked effects. */
 @Composable
 fun WaveBackground(content: @Composable () -> Unit) {
+    val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "bg")
+    val shift by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(9000),
+            androidx.compose.animation.core.RepeatMode.Reverse,
+        ),
+        label = "shift",
+    )
     Box(
         Modifier
-            .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color(0xFF0A1526), WaveBg, WaveDeep))),
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF0B1B2B), WaveBg, WaveDeep))),
     ) {
+        Box(
+            Modifier
+                .size(560.dp)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(WavePrimary.copy(alpha = 0.11f + 0.05f * shift), Color.Transparent),
+                        center = androidx.compose.ui.geometry.Offset(120f + 80f * shift, 40f),
+                        radius = 760f,
+                    ),
+                ),
+        )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(WaveAccent.copy(alpha = 0.10f), Color.Transparent),
+                        center = androidx.compose.ui.geometry.Offset(900f, 1500f),
+                        radius = 900f,
+                    ),
+                ),
+        )
         content()
     }
 }

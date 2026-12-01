@@ -148,46 +148,6 @@ fun LoadingScreen() {
 }
 
 @Composable
-fun WaveBackground(content: @Composable () -> Unit) {
-    val transition = rememberInfiniteTransition(label = "bg")
-    val shift by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(9000), RepeatMode.Reverse),
-        label = "shift",
-    )
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF0B1B2B), WaveBg, WaveDeep))),
-    ) {
-        Box(
-            Modifier
-                .size(560.dp)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(WavePrimary.copy(alpha = 0.11f + 0.05f * shift), Color.Transparent),
-                        center = Offset(120f + 80f * shift, 40f),
-                        radius = 760f,
-                    ),
-                ),
-        )
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(WaveAccent.copy(alpha = 0.10f), Color.Transparent),
-                        center = Offset(900f, 1500f),
-                        radius = 900f,
-                    ),
-                ),
-        )
-        content()
-    }
-}
-
-@Composable
 fun WaveBottomBar(current: Int, onSelect: (Int) -> Unit) {
     Surface(
         color = Color(0xFF0A1220).copy(alpha = 0.95f),
@@ -288,7 +248,11 @@ fun HomeScreen(state: UiState, vm: WaveViewModel) {
                     TypeBadge(if (fabric) "fabric" else selected?.type ?: "release", if (fabric) WaveViolet else WavePrimary)
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        if (installed) "Установлена" + if (selected != null) " · Java ${selected.javaMajor}" else "Не установлена",
+                        if (installed) {
+                            "Установлена" + if (selected != null) " · Java ${selected.javaMajor}" else ""
+                        } else {
+                            "Не установлена"
+                        },
                         color = WaveMuted,
                         fontSize = 12.sp,
                     )
