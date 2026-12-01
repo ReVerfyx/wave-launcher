@@ -128,10 +128,15 @@ pub fn launch(
     }
 
     let required = details.java_major();
-    let java_major = settings
-        .java_major_override
-        .filter(|m| *m >= required)
-        .unwrap_or(required);
+    let legacy = details.main_class.contains("launchwrapper") || required <= 8;
+    let java_major = if legacy {
+        8
+    } else {
+        settings
+            .java_major_override
+            .filter(|m| *m >= required)
+            .unwrap_or(required)
+    };
     let mut ignore = |_: &str, _: u64, _: u64| {};
     let rt = runtime::ensure(paths, &crate::http::Client::new(), manifest, java_major, &settings.renderer, &mut ignore)?;
 
