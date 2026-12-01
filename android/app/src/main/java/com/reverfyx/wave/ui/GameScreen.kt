@@ -125,6 +125,7 @@ fun GameScreen(state: UiState, vm: WaveViewModel) {
                                     Handler(Looper.getMainLooper()).post { vm.gameExited(code) }
                                 } catch (t: Throwable) {
                                     appendLog(log, "Wave: launch failed: ${t}")
+                                    WaveCore.nativeGameExited(log, -1)
                                     Handler(Looper.getMainLooper()).post { vm.gameExited(-1) }
                                 }
                             }, "WaveGame").start()

@@ -105,6 +105,11 @@ public final class JREUtils {
             if (lib.getName().endsWith(".so")) dlopen(lib.getAbsolutePath());
         }
         initializeHooks();
+        try {
+            setupExitMethod(context.getApplicationContext());
+        } catch (Throwable e) {
+            Log.w("WaveJRE", "setupExitMethod failed: " + e);
+        }
         tryDlopen(nativeDir + "/libopenal.so");
         tryDlopen(nativeDir + "/libgl4es_114.so");
     }
