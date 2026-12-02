@@ -144,23 +144,29 @@ data class Settings(
             return Settings(
                 ramMb = o.optInt("ram_mb", 512),
                 minRamMb = o.optInt("min_ram_mb", 256),
-                renderer = o.optString("renderer", "auto"),
+                renderer = o.textOrEmpty("renderer").ifEmpty { "auto" },
                 resolutionScale = o.optDouble("resolution_scale", 0.85).toFloat(),
                 customResolution = o.optBoolean("custom_resolution", false),
                 width = o.optInt("width", 1280),
                 height = o.optInt("height", 720),
-                jvmArgs = o.optString("jvm_args"),
+                jvmArgs = o.textOrEmpty("jvm_args"),
                 javaMajorOverride = if (o.has("java_major_override")) o.optInt("java_major_override") else null,
-                runtimeManifestUrl = o.optString("runtime_manifest_url").ifEmpty { null },
+                runtimeManifestUrl = o.textOrNull("runtime_manifest_url"),
                 autoUpdate = o.optBoolean("auto_update", true),
                 showLog = o.optBoolean("show_log", true),
-                language = o.optString("language", "ru"),
-                downloadSource = o.optString("download_source", "auto"),
-                mirrorBase = o.optString("mirror_base", ""),
+                language = o.textOrEmpty("language").ifEmpty { "ru" },
+                downloadSource = o.textOrEmpty("download_source").ifEmpty { "auto" },
+                mirrorBase = o.textOrEmpty("mirror_base"),
             )
         }
     }
 }
+
+private fun JSONObject.textOrEmpty(key: String): String =
+    if (!has(key) || isNull(key)) "" else optString(key).takeUnless { it == "null" }.orEmpty()
+
+private fun JSONObject.textOrNull(key: String): String? =
+    textOrEmpty(key).takeIf { it.isNotBlank() }
 
 data class ProgressInfo(val stage: String, val done: Long, val total: Long) {
     val fraction: Float

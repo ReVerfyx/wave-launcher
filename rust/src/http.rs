@@ -42,7 +42,7 @@ static OFFICIAL_DOWN: AtomicBool = AtomicBool::new(false);
 pub fn set_mirror(source: &str, base: Option<&str>) {
     let base = base
         .map(str::trim)
-        .filter(|b| !b.is_empty())
+        .filter(|b| b.starts_with("https://") || b.starts_with("http://"))
         .map(|b| b.trim_end_matches('/').to_string())
         .unwrap_or_else(|| DEFAULT_MIRROR.to_string());
     if let Ok(mut slot) = MIRROR.write() {
@@ -349,7 +349,13 @@ impl Client {
     }
 
     pub fn upload_log_result(&self, text: &str) -> Result<String> {
-        let url = format!("{}/log", mirror_base());
+        let base = mirror_base();
+        let base = if base.starts_with("https://") || base.starts_with("http://") {
+            base
+        } else {
+            DEFAULT_MIRROR.to_string()
+        };
+        let url = format!("{}/log", base.trim_end_matches('/'));
         let resp = self
             .agent
             .post(&url)
