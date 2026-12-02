@@ -14,8 +14,8 @@ android {
         applicationId = "com.reverfyx.wave"
         minSdk = 26
         targetSdk = 28
-        versionCode = 22
-        versionName = "0.4.12"
+        versionCode = 23
+        versionName = "0.4.13"
         ndk {
             abiFilters += "arm64-v8a"
         }
@@ -90,5 +90,6 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-core")
     implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation(files("libs/bytehook-1.0.9.jar"))
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
