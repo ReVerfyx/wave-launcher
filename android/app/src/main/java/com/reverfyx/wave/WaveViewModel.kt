@@ -279,9 +279,11 @@ class WaveViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             _state.update { it.copy(busy = true, progress = null, stage = "Запуск") }
             DownloadService.start(getApplication())
+            val major = snapshot.installedVersion(id)?.javaMajor ?: 17
+            breadcrumb("launch requested id=$id java=$major renderer=${snapshot.settings.renderer}")
             runCatching {
-                val major = snapshot.installedVersion(id)?.javaMajor ?: 17
                 WaveCore.nativeInstallRuntime(runtimeJson(), major, snapshot.settings.renderer, progressSink())
+                breadcrumb("runtime ready")
                 val planJson = WaveCore.nativeLaunchArgv(
                     id,
                     snapshot.account.toJson(),
@@ -289,6 +291,7 @@ class WaveViewModel(app: Application) : AndroidViewModel(app) {
                     runtimeJson(),
                 )
                 val log = runCatching { org.json.JSONObject(planJson).optString("log") }.getOrDefault("")
+                breadcrumb("plan ready log=$log")
                 store.selectVersion(id)
                 LaunchInfo(0, log, planJson)
             }.onSuccess { info ->
@@ -306,9 +309,19 @@ class WaveViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 startLogPolling(info.log)
             }.onFailure { t ->
+                breadcrumb("launch error: ${t.message}")
                 DownloadService.stop(getApplication())
                 _state.update { it.copy(busy = false, progress = null, stage = "", error = t.message ?: "Ошибка запуска") }
             }
+        }
+    }
+
+    private fun breadcrumb(text: String) {
+        runCatching {
+            val dir = File(root(), "logs").apply { mkdirs() }
+            val file = File(dir, "launch.log")
+            file.appendText("Wave: $text\n")
+            WaveCore.nativeUploadLog(file.path)
         }
     }
 
