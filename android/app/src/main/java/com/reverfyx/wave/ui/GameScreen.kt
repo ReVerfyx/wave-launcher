@@ -43,6 +43,7 @@ import com.oracle.dalvik.VMLauncher
 import com.reverfyx.wave.WaveViewModel
 import com.reverfyx.wave.core.UiState
 import com.reverfyx.wave.core.WaveCore
+import net.kdt.pojavlaunch.Logger
 import net.kdt.pojavlaunch.WaveBridge
 import net.kdt.pojavlaunch.utils.JREUtils
 import org.json.JSONObject
@@ -92,7 +93,14 @@ fun GameScreen(state: UiState, vm: WaveViewModel) {
                             CallbackBridge.mouseX = w / 2f
                             CallbackBridge.mouseY = h / 2f
                             val log = plan.optString("log")
+                            runCatching {
+                                System.loadLibrary("exithook")
+                                System.loadLibrary("pojavexec")
+                                System.loadLibrary("pojavexec_awt")
+                            }
+                            runCatching { Logger.begin(log) }
                             appendLog(log, "Wave: surface ${w}x$h, preparing runtime")
+                            WaveCore.nativeUploadLog(log)
                             startLogcat(log)
                             Thread({
                                 Thread.sleep(15000)
@@ -101,6 +109,7 @@ fun GameScreen(state: UiState, vm: WaveViewModel) {
                             Thread({
                                 try {
                                     appendLog(log, "Wave: JRE prepare")
+                                    runCatching { Logger.appendToLog("Wave: JRE prepare") }
                                     JREUtils.prepare(
                                         ctx,
                                         plan.optString("jre"),

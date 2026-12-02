@@ -30,6 +30,11 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name="net.kdt.pojavlaunch.ExitActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.NoDisplay" />
+
         <service
             android:name=".DownloadService"
             android:exported="false"

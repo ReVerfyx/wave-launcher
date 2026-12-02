@@ -118,6 +118,10 @@ class WaveViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
                 if (account != null) store.selectAccount(account.name)
+                val previous = newestLog()
+                if (previous.isNotBlank()) {
+                    runCatching { WaveCore.nativeUploadLog(previous) }
+                }
                 refreshManifest(false)
             } catch (t: Throwable) {
                 _state.update { it.copy(loading = false, error = t.message ?: "Не удалось запустить ядро") }
