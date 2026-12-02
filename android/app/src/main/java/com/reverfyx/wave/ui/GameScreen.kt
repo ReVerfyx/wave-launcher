@@ -89,14 +89,11 @@ fun GameScreen(state: UiState, vm: WaveViewModel) {
             val text = runCatching { File(logPath).readText() }.getOrDefault("")
             logText = text
             val reachedGame = text.contains("Sound engine started") ||
-                text.contains("Backend library: LWJGL") ||
-                text.contains("Setting user") ||
                 text.contains("Created: 1024x1024x4") ||
                 text.contains("Loaded 1 mods") ||
                 text.contains("Narrator library")
             if (reachedGame || text.contains("Wave: JVM exited")) {
                 gameReady = true
-                uploadActive.set(false)
             }
             delay(300)
         }
