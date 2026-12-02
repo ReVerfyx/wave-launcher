@@ -88,11 +88,21 @@ fun GameScreen(state: UiState, vm: WaveViewModel) {
                             val log = plan.optString("log")
                             appendLog(log, "Wave: surface ${w}x$h, preparing runtime")
                             WaveCore.nativeUploadLog(log)
-                            runCatching {
-                                System.loadLibrary("exithook")
-                                System.loadLibrary("pojavexec")
-                                System.loadLibrary("pojavexec_awt")
-                            }
+                            startLogcat(log)
+                            appendLog(log, "Wave: load exithook")
+                            WaveCore.nativeUploadLog(log)
+                            runCatching { System.loadLibrary("exithook") }
+                                .onFailure { appendLog(log, "Wave: exithook failed: $it") }
+                            appendLog(log, "Wave: load pojavexec")
+                            WaveCore.nativeUploadLog(log)
+                            runCatching { System.loadLibrary("pojavexec") }
+                                .onFailure { appendLog(log, "Wave: pojavexec failed: $it") }
+                            appendLog(log, "Wave: load pojavexec_awt")
+                            WaveCore.nativeUploadLog(log)
+                            runCatching { System.loadLibrary("pojavexec_awt") }
+                                .onFailure { appendLog(log, "Wave: pojavexec_awt failed: $it") }
+                            appendLog(log, "Wave: natives loaded")
+                            WaveCore.nativeUploadLog(log)
                             WaveBridge.context = ctx.applicationContext
                             CallbackBridge.windowWidth = w
                             CallbackBridge.windowHeight = h
@@ -101,7 +111,6 @@ fun GameScreen(state: UiState, vm: WaveViewModel) {
                             CallbackBridge.mouseX = w / 2f
                             CallbackBridge.mouseY = h / 2f
                             runCatching { Logger.begin(log) }
-                            startLogcat(log)
                             Thread({
                                 Thread.sleep(15000)
                                 WaveCore.nativeUploadLog(log)

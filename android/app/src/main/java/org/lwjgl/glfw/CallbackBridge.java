@@ -1,8 +1,6 @@
 package org.lwjgl.glfw;
 
 import net.kdt.pojavlaunch.*;
-import net.kdt.pojavlaunch.customcontrols.gamepad.direct.DirectGamepadEnableHandler;
-
 import android.content.*;
 import android.util.Log;
 import android.view.Choreographer;
@@ -10,10 +8,6 @@ import android.view.Choreographer;
 import androidx.annotation.Keep;
 import androidx.annotation.Nullable;
 
-import java.lang.ref.WeakReference;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.nio.FloatBuffer;
 import java.util.ArrayList;
 
 import dalvik.annotation.optimization.CriticalNative;
@@ -22,8 +16,6 @@ public class CallbackBridge {
     public static final Choreographer sChoreographer = Choreographer.getInstance();
     private static boolean isGrabbing = false;
     private static final ArrayList<GrabListener> grabListeners = new ArrayList<>();
-    // Use a weak reference here to avoid possibly statically referencing a Context.
-    private static @Nullable WeakReference<DirectGamepadEnableHandler> sDirectGamepadEnableHandler;
     
     public static final int CLIPBOARD_COPY = 2000;
     public static final int CLIPBOARD_PASTE = 2001;
@@ -34,10 +26,6 @@ public class CallbackBridge {
     public static float mouseX, mouseY;
     public volatile static boolean holdingAlt, holdingCapslock, holdingCtrl,
             holdingNumlock, holdingShift;
-
-    public static final ByteBuffer sGamepadButtonBuffer = null;
-    public static final FloatBuffer sGamepadAxisBuffer = null;
-    public static boolean sGamepadDirectInput = false;
 
     public static void putMouseEventWithCoords(int button, float x, float y) {
         putMouseEventWithCoords(button, true, x, y);
@@ -188,16 +176,6 @@ public class CallbackBridge {
     //Called from JRE side
     @SuppressWarnings("unused")
     @Keep
-    private static void onDirectInputEnable() {
-        Log.i("CallbackBridge", "onDirectInputEnable()");
-        DirectGamepadEnableHandler enableHandler = Tools.getWeakReference(sDirectGamepadEnableHandler);
-        if(enableHandler != null) enableHandler.onDirectGamepadEnabled();
-        sGamepadDirectInput = true;
-    }
-
-    //Called from JRE side
-    @SuppressWarnings("unused")
-    @Keep
     private static void onGrabStateChanged(final boolean grabbing) {
         isGrabbing = grabbing;
         sChoreographer.postFrameCallbackDelayed((time) -> {
@@ -222,10 +200,6 @@ public class CallbackBridge {
         synchronized (grabListeners) {
             grabListeners.remove(listener);
         }
-    }
-
-    public static void setDirectGamepadEnableHandler(DirectGamepadEnableHandler h) {
-        sDirectGamepadEnableHandler = new WeakReference<>(h);
     }
 
     @Keep @CriticalNative public static native void nativeSetUseInputStackQueue(boolean useInputStackQueue);

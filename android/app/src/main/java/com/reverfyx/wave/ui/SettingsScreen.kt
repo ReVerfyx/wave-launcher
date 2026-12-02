@@ -324,7 +324,7 @@ fun SettingsScreen(
 
         Spacer(Modifier.height(14.dp))
         GlassCard {
-            Text("Wave Launcher 0.4.13", color = WaveText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text("Wave Launcher 0.4.14", color = WaveText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
             Text(
                 "Rust-ядро, Kotlin/Compose UI. Лицензия MIT. Minecraft — торговая марка Mojang Studios; проект не связан с Mojang.",
