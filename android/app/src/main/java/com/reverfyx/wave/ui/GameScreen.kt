@@ -111,6 +111,7 @@ fun GameScreen(state: UiState, vm: WaveViewModel) {
                                         state.settings.renderer,
                                     )
                                     appendLog(log, "Wave: bridge window")
+                                    WaveCore.nativeUploadLog(log)
                                     JREUtils.setupBridgeWindow(holder.surface)
                                     CallbackBridge.sendUpdateWindowSize(w, h)
                                     JREUtils.chdir(plan.optString("game"))
@@ -124,6 +125,7 @@ fun GameScreen(state: UiState, vm: WaveViewModel) {
                                         }
                                     }
                                     appendLog(log, "Wave: JVM args " + args.size)
+                                    WaveCore.nativeUploadLog(log)
                                     val code = try {
                                         VMLauncher.launchJVM(args)
                                     } catch (t: Throwable) {
@@ -349,6 +351,7 @@ private fun startLogcat(logPath: String) {
             ProcessBuilder("logcat", "-c").start().waitFor()
             val process = ProcessBuilder(
                 "logcat", "-v", "brief", "-s", "jrelog", "LIBGL", "NativeInput", "System.out", "System.err",
+                "AndroidRuntime", "DEBUG", "libc",
             ).redirectErrorStream(true).start()
             process.inputStream.bufferedReader().forEachLine { line ->
                 appendLog(logPath, line)
