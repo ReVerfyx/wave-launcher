@@ -452,7 +452,7 @@ private fun threadSnapshot(): String = runCatching {
     File("/proc/self/task").listFiles()?.mapNotNull { task ->
         runCatching { File(task, "comm").readText().trim() }.getOrNull()
     }?.sorted()?.joinToString(",")
-}.getOrDefault("?")
+}.getOrNull() ?: "?"
 
 private fun startLogcat(logPath: String) {
     if (logPath.isBlank()) return
