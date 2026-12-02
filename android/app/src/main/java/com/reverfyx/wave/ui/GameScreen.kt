@@ -85,13 +85,6 @@ fun GameScreen(state: UiState, vm: WaveViewModel) {
                             if (!launched.compareAndSet(false, true)) return
                             val w = width.coerceAtLeast(640)
                             val h = height.coerceAtLeast(480)
-                            WaveBridge.context = ctx.applicationContext
-                            CallbackBridge.windowWidth = w
-                            CallbackBridge.windowHeight = h
-                            CallbackBridge.physicalWidth = w
-                            CallbackBridge.physicalHeight = h
-                            CallbackBridge.mouseX = w / 2f
-                            CallbackBridge.mouseY = h / 2f
                             val log = plan.optString("log")
                             appendLog(log, "Wave: surface ${w}x$h, preparing runtime")
                             WaveCore.nativeUploadLog(log)
@@ -100,6 +93,13 @@ fun GameScreen(state: UiState, vm: WaveViewModel) {
                                 System.loadLibrary("pojavexec")
                                 System.loadLibrary("pojavexec_awt")
                             }
+                            WaveBridge.context = ctx.applicationContext
+                            CallbackBridge.windowWidth = w
+                            CallbackBridge.windowHeight = h
+                            CallbackBridge.physicalWidth = w
+                            CallbackBridge.physicalHeight = h
+                            CallbackBridge.mouseX = w / 2f
+                            CallbackBridge.mouseY = h / 2f
                             runCatching { Logger.begin(log) }
                             startLogcat(log)
                             Thread({

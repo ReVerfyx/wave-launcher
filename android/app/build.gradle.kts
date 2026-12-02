@@ -14,8 +14,8 @@ android {
         applicationId = "com.reverfyx.wave"
         minSdk = 26
         targetSdk = 28
-        versionCode = 21
-        versionName = "0.4.11"
+        versionCode = 22
+        versionName = "0.4.12"
         ndk {
             abiFilters += "arm64-v8a"
         }

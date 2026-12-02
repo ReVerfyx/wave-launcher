@@ -35,8 +35,8 @@ public class CallbackBridge {
     public volatile static boolean holdingAlt, holdingCapslock, holdingCtrl,
             holdingNumlock, holdingShift;
 
-    public static final ByteBuffer sGamepadButtonBuffer;
-    public static final FloatBuffer sGamepadAxisBuffer;
+    public static final ByteBuffer sGamepadButtonBuffer = null;
+    public static final FloatBuffer sGamepadAxisBuffer = null;
     public static boolean sGamepadDirectInput = false;
 
     public static void putMouseEventWithCoords(int button, float x, float y) {
@@ -224,12 +224,6 @@ public class CallbackBridge {
         }
     }
 
-    public static FloatBuffer createGamepadAxisBuffer() {
-        ByteBuffer axisByteBuffer = nativeCreateGamepadAxisBuffer();
-        // NOTE: hardcoded order (also in jre_lwjgl3glfw CallbackBridge)
-        return axisByteBuffer.order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer();
-    }
-
     public static void setDirectGamepadEnableHandler(DirectGamepadEnableHandler h) {
         sDirectGamepadEnableHandler = new WeakReference<>(h);
     }
@@ -246,12 +240,8 @@ public class CallbackBridge {
     @Keep @CriticalNative private static native void nativeSendScroll(double xoffset, double yoffset);
     @Keep @CriticalNative private static native void nativeSendScreenSize(int width, int height);
     public static native void nativeSetWindowAttrib(int attrib, int value);
-    private static native ByteBuffer nativeCreateGamepadButtonBuffer();
-    private static native ByteBuffer nativeCreateGamepadAxisBuffer();
     static {
         System.loadLibrary("pojavexec");
-        sGamepadButtonBuffer = nativeCreateGamepadButtonBuffer();
-        sGamepadAxisBuffer = createGamepadAxisBuffer();
     }
 }
 
