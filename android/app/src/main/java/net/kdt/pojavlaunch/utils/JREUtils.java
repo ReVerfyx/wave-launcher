@@ -86,7 +86,8 @@ public final class JREUtils {
         setenv("LIBGL_FASTMATH", "1");
         setenv("LIBGL_RELOC", "1");
         setenv("FORCE_VSYNC", "false");
-        setenv("POJAV_RENDERER", renderer == null || renderer.isEmpty() ? "opengles2" : renderer);
+        String mapped = "zink".equals(renderer) ? "zink" : "opengles2";
+        setenv("POJAV_RENDERER", mapped);
         setenv("AWTSTUB_WIDTH", String.valueOf(width));
         setenv("AWTSTUB_HEIGHT", String.valueOf(height));
 

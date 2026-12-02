@@ -237,6 +237,13 @@ fn build(
     jvm.push(format!("-Dglfwstub.windowHeight={}", settings.height));
     jvm.push("-Dglfwstub.initEgl=false".to_string());
     jvm.push("-Dorg.lwjgl.vulkan.libname=libvulkan.so".to_string());
+    let gl_lib = if settings.renderer == "zink" { "libOSMesa.so" } else { "libgl4es_114.so" };
+    jvm.push(format!("-Dorg.lwjgl.opengl.libname={}", gl_lib));
+    jvm.push(format!("-Dorg.lwjgl.freetype.libname={}/libfreetype.so", natives.display()));
+    jvm.push(format!(
+        "-XX:ActiveProcessorCount={}",
+        std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4)
+    ));
     jvm.push(format!("-Djna.boot.library.path={}", natives.display()));
     jvm.push("-Dlog4j2.formatMsgNoLookups=true".to_string());
     jvm.push("-Djdk.lang.Process.launchMechanism=FORK".to_string());
