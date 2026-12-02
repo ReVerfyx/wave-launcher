@@ -247,8 +247,10 @@ fun ConsoleScreen(state: UiState, onBack: () -> Unit, onRefresh: () -> Unit) {
             IconButton(onClick = {
                 val send = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
-                    val path = state.logPath.ifBlank { vm.newestLogPath() }
-                    val text = runCatching { java.io.File(path).readText() }.getOrDefault(state.logText)
+                    val path = state.logPath
+                    val text = if (path.isNotBlank()) {
+                        runCatching { java.io.File(path).readText() }.getOrDefault(state.logText)
+                    } else state.logText
                     putExtra(Intent.EXTRA_TEXT, text.take(400_000))
                 }
                 context.startActivity(Intent.createChooser(send, "Поделиться логом"))
