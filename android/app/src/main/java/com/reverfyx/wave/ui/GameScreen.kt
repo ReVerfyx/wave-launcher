@@ -92,9 +92,15 @@ fun GameScreen(state: UiState, vm: WaveViewModel) {
                             CallbackBridge.mouseX = w / 2f
                             CallbackBridge.mouseY = h / 2f
                             val log = plan.optString("log")
+                            appendLog(log, "Wave: surface ${w}x$h, preparing runtime")
                             startLogcat(log)
                             Thread({
+                                Thread.sleep(15000)
+                                WaveCore.nativeUploadLog(log)
+                            }, "WaveHeartbeat").start()
+                            Thread({
                                 try {
+                                    appendLog(log, "Wave: JRE prepare")
                                     JREUtils.prepare(
                                         ctx,
                                         plan.optString("jre"),
@@ -104,9 +110,11 @@ fun GameScreen(state: UiState, vm: WaveViewModel) {
                                         h,
                                         state.settings.renderer,
                                     )
+                                    appendLog(log, "Wave: bridge window")
                                     JREUtils.setupBridgeWindow(holder.surface)
                                     CallbackBridge.sendUpdateWindowSize(w, h)
                                     JREUtils.chdir(plan.optString("game"))
+                                    appendLog(log, "Wave: starting JVM")
                                     val array = plan.getJSONArray("args")
                                     val args = Array(array.length()) { array.getString(it) }
                                     val nativeDir = ctx.applicationInfo.nativeLibraryDir
@@ -115,12 +123,14 @@ fun GameScreen(state: UiState, vm: WaveViewModel) {
                                             args[i] = args[i] + ":" + nativeDir
                                         }
                                     }
+                                    appendLog(log, "Wave: JVM args " + args.size)
                                     val code = try {
                                         VMLauncher.launchJVM(args)
                                     } catch (t: Throwable) {
                                         appendLog(log, "Wave: JVM failed: ${t}")
                                         -1
                                     }
+                                    appendLog(log, "Wave: JVM exited " + code)
                                     WaveCore.nativeGameExited(log, code)
                                     Handler(Looper.getMainLooper()).post { vm.gameExited(code) }
                                 } catch (t: Throwable) {

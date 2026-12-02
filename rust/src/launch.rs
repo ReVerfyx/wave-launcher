@@ -118,6 +118,7 @@ fn build(
     settings: &Settings,
     manifest: &RuntimeManifest,
 ) -> Result<(Command, PathBuf)> {
+    let _ = std::fs::remove_file(paths.logs().join(".last_exit"));
     paths.ensure()?;
     let details = version::load_chain(&paths.root, id)?;
     if details.main_class.is_empty() {

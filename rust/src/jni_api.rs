@@ -247,6 +247,25 @@ pub extern "system" fn Java_com_reverfyx_wave_core_WaveCore_nativeLaunchArgv(
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_reverfyx_wave_core_WaveCore_nativeUploadLog(
+    mut env: JNIEnv,
+    _this: JObject,
+    log_path: JString,
+) -> jstring {
+    let result = (|| {
+        let log = get_string(&mut env, &log_path)?;
+        let mut payload = format!("wave {} stage\n", crate::VERSION);
+        if let Ok(bytes) = std::fs::read(&log) {
+            let start = bytes.len().saturating_sub(600_000);
+            let start = (start..bytes.len()).find(|i| bytes[*i] & 0xC0 != 0x80).unwrap_or(bytes.len());
+            payload.push_str(&String::from_utf8_lossy(&bytes[start..]));
+        }
+        Ok::<_, anyhow::Error>(crate::http::Client::new().upload_log(&payload).unwrap_or_default())
+    })();
+    finish(&mut env, result)
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_reverfyx_wave_core_WaveCore_nativeGameExited(
     mut env: JNIEnv,
     _this: JObject,

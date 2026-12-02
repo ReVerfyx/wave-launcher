@@ -312,6 +312,7 @@ class WaveViewModel(app: Application) : AndroidViewModel(app) {
         logJob?.cancel()
         logJob = viewModelScope.launch(Dispatchers.IO) {
             val exitFile = File(logPath).parentFile?.resolve(".last_exit")
+            exitFile?.delete()
             _state.update { it.copy(logPath = logPath) }
             while (isActive) {
                 val text = tail(logPath)
