@@ -25,7 +25,6 @@ public final class JREUtils {
     static {
         System.loadLibrary("exithook");
         System.loadLibrary("pojavexec");
-        System.loadLibrary("pojavexec_awt");
     }
 
     private static File findLib(File dir, String name) {

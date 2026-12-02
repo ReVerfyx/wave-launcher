@@ -97,10 +97,6 @@ fun GameScreen(state: UiState, vm: WaveViewModel) {
                             WaveCore.nativeUploadLog(log)
                             runCatching { System.loadLibrary("pojavexec") }
                                 .onFailure { appendLog(log, "Wave: pojavexec failed: $it") }
-                            appendLog(log, "Wave: load pojavexec_awt")
-                            WaveCore.nativeUploadLog(log)
-                            runCatching { System.loadLibrary("pojavexec_awt") }
-                                .onFailure { appendLog(log, "Wave: pojavexec_awt failed: $it") }
                             appendLog(log, "Wave: natives loaded")
                             WaveCore.nativeUploadLog(log)
                             WaveBridge.context = ctx.applicationContext
