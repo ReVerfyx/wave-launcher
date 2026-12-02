@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -301,6 +302,14 @@ fun SettingsScreen(
                 Text("Открыть логи", color = WaveText, fontSize = 15.sp, modifier = Modifier.weight(1f))
             }
             Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { vm.uploadLog() }.padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Share, contentDescription = null, tint = WaveMuted, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(10.dp))
+                Text("Отправить лог на сервер", color = WaveText, fontSize = 15.sp, modifier = Modifier.weight(1f))
+            }
+            Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable {
                     val settings = Settings()
                     vm.updateSettings(settings)
@@ -315,7 +324,7 @@ fun SettingsScreen(
 
         Spacer(Modifier.height(14.dp))
         GlassCard {
-            Text("Wave Launcher 0.1.0", color = WaveText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text("Wave Launcher 0.4.8", color = WaveText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
             Text(
                 "Rust-ядро, Kotlin/Compose UI. Лицензия MIT. Minecraft — торговая марка Mojang Studios; проект не связан с Mojang.",

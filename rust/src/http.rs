@@ -345,16 +345,25 @@ impl Client {
     }
 
     pub fn upload_log(&self, text: &str) -> Option<String> {
+        self.upload_log_result(text).ok()
+    }
+
+    pub fn upload_log_result(&self, text: &str) -> Result<String> {
         let url = format!("{}/log", mirror_base());
         let resp = self
             .agent
             .post(&url)
             .timeout(Duration::from_secs(25))
             .send_bytes(text.as_bytes())
-            .ok()?;
-        let body = resp.into_string().ok()?;
-        let value: serde_json::Value = serde_json::from_str(&body).ok()?;
-        value.get("url").and_then(|v| v.as_str()).map(|s| s.to_string())
+            .with_context(|| format!("POST {}", url))?;
+        let body = resp.into_string().context("reading log response")?;
+        let value: serde_json::Value = serde_json::from_str(&body)
+            .with_context(|| format!("parsing log response: {}", body.chars().take(120).collect::<String>()))?;
+        value
+            .get("url")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string())
+            .context("log response has no url")
     }
 
     pub fn download_file(&self, url: &str, dest: &Path) -> Result<()> {

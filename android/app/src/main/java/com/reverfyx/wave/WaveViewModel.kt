@@ -337,6 +337,26 @@ class WaveViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun newestLogPath(): String = newestLog()
+
+    fun uploadLog() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val path = newestLog()
+            if (path.isBlank()) {
+                _state.update { it.copy(notice = "Логов пока нет") }
+                return@launch
+            }
+            val result = runCatching { WaveCore.nativeUploadLog(path) }
+                .getOrElse { "ERR: ${it.message}" }
+            _state.update {
+                it.copy(
+                    notice = if (result.startsWith("ERR")) "Не отправлено: ${result.removePrefix("ERR: ")}"
+                    else "Лог отправлен: $result",
+                )
+            }
+        }
+    }
+
     fun gameExited(code: Int) {
         _state.update {
             it.copy(

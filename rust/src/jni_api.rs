@@ -260,7 +260,10 @@ pub extern "system" fn Java_com_reverfyx_wave_core_WaveCore_nativeUploadLog(
             let start = (start..bytes.len()).find(|i| bytes[*i] & 0xC0 != 0x80).unwrap_or(bytes.len());
             payload.push_str(&String::from_utf8_lossy(&bytes[start..]));
         }
-        Ok::<_, anyhow::Error>(crate::http::Client::new().upload_log(&payload).unwrap_or_default())
+        Ok::<_, anyhow::Error>(match crate::http::Client::new().upload_log_result(&payload) {
+            Ok(url) => url,
+            Err(err) => format!("ERR: {:#}", err),
+        })
     })();
     finish(&mut env, result)
 }
